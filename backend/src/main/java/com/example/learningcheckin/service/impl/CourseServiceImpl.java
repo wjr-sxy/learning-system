@@ -9,6 +9,8 @@ import com.example.learningcheckin.mapper.CourseMapper;
 import com.example.learningcheckin.mapper.CourseStudentMapper;
 import com.example.learningcheckin.mapper.UserMapper;
 import com.example.learningcheckin.service.ICourseService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +24,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class CourseServiceImpl extends ServiceImpl<CourseMapper, Course> implements ICourseService {
+
+    private static final Logger logger = LoggerFactory.getLogger(CourseServiceImpl.class);
 
     @Autowired
     private CourseStudentMapper courseStudentMapper;
@@ -78,28 +82,40 @@ public class CourseServiceImpl extends ServiceImpl<CourseMapper, Course> impleme
 
     @Override
     public List<com.example.learningcheckin.dto.CourseStudentDTO> getCourseStudentDetails(Long courseId) {
-        List<CourseStudent> relations = courseStudentMapper.selectList(
-                new LambdaQueryWrapper<CourseStudent>().eq(CourseStudent::getCourseId, courseId)
-        );
-        if (relations.isEmpty()) {
-            return Collections.emptyList();
+        logger.info("Fetching student details for courseId: {}", courseId);
+        try {
+            List<CourseStudent> relations = courseStudentMapper.selectList(
+                    new LambdaQueryWrapper<CourseStudent>().eq(CourseStudent::getCourseId, courseId)
+            );
+            if (relations.isEmpty()) {
+                logger.info("No students found for courseId: {}", courseId);
+                return Collections.emptyList();
+            }
+            List<Long> studentIds = relations.stream().map(CourseStudent::getStudentId).collect(Collectors.toList());
+            logger.info("Found studentIds: {}", studentIds);
+            
+            Map<Long, User> userMap = userMapper.selectBatchIds(studentIds).stream()
+                    .collect(Collectors.toMap(User::getId, u -> u));
+            
+            return relations.stream().map(r -> {
+                User u = userMap.get(r.getStudentId());
+                if (u == null) {
+                    logger.warn("User not found for studentId: {}", r.getStudentId());
+                    return null;
+                }
+                com.example.learningcheckin.dto.CourseStudentDTO dto = new com.example.learningcheckin.dto.CourseStudentDTO();
+                dto.setId(u.getId());
+                dto.setUsername(u.getUsername());
+                dto.setEmail(u.getEmail());
+                dto.setPoints(u.getPoints());
+                dto.setStatus(r.getStatus());
+                dto.setJoinTime(r.getJoinTime());
+                return dto;
+            }).filter(java.util.Objects::nonNull).collect(Collectors.toList());
+        } catch (Exception e) {
+            logger.error("Error fetching student details for courseId: " + courseId, e);
+            throw e;
         }
-        List<Long> studentIds = relations.stream().map(CourseStudent::getStudentId).collect(Collectors.toList());
-        Map<Long, User> userMap = userMapper.selectBatchIds(studentIds).stream()
-                .collect(Collectors.toMap(User::getId, u -> u));
-        
-        return relations.stream().map(r -> {
-            User u = userMap.get(r.getStudentId());
-            if (u == null) return null;
-            com.example.learningcheckin.dto.CourseStudentDTO dto = new com.example.learningcheckin.dto.CourseStudentDTO();
-            dto.setId(u.getId());
-            dto.setUsername(u.getUsername());
-            dto.setEmail(u.getEmail());
-            dto.setPoints(u.getPoints());
-            dto.setStatus(r.getStatus());
-            dto.setJoinTime(r.getJoinTime());
-            return dto;
-        }).filter(java.util.Objects::nonNull).collect(Collectors.toList());
     }
 
     @Override

@@ -36,18 +36,19 @@ export const useUserStore = defineStore('user', () => {
   async function syncOnlineTime() {
     if (!user.value || pendingSeconds.value === 0) return
     
+    const duration = pendingSeconds.value
+    // Reset pending immediately to prevent double sync
+    pendingSeconds.value = 0 
+    
     try {
-        const duration = pendingSeconds.value
-        // Reset pending immediately to prevent double sync
-        pendingSeconds.value = 0 
         await sendHeartbeat({
             userId: user.value.id,
             duration: duration
         })
     } catch (error) {
         console.error('Failed to sync online time:', error)
-        // If failed, add back the seconds to retry later (optional, but good for reliability)
-        // pendingSeconds.value += duration 
+        // If failed, add back the seconds to retry later
+        pendingSeconds.value += duration 
     }
   }
   

@@ -39,6 +39,13 @@ export function getPlatformOnlineStats() {
   })
 }
 
+export function getOnlineStats() {
+  return request({
+    url: '/stats/online/stats',
+    method: 'get'
+  })
+}
+
 export function getOnlineUsersList() {
   return request({
     url: '/stats/online/list',

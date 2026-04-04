@@ -1,8 +1,10 @@
 package com.example.learningcheckin.controller;
 
+import com.example.learningcheckin.annotation.RateLimit;
 import com.example.learningcheckin.common.Result;
 import com.example.learningcheckin.entity.Checkin;
 import com.example.learningcheckin.service.ICheckinService;
+import com.example.learningcheckin.utils.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,13 +22,18 @@ public class CheckinController {
     private ICheckinService checkinService;
 
     @GetMapping("/status")
-    public Result<Boolean> getCheckinStatus(@RequestParam Long userId) {
+    @RateLimit(key = "checkin:status", time = 10, count = 20, limitType = RateLimit.LimitType.USER)
+    public Result<Boolean> getCheckinStatus() {
+        // 从JWT令牌获取当前用户ID，防止权限绕过
+        Long userId = SecurityUtils.getCurrentUserId();
         return Result.success(checkinService.isCheckedIn(userId, LocalDate.now()));
     }
 
     @PostMapping("/daily")
-    public Result<Checkin> dailyCheckin(@RequestBody Map<String, Long> data, HttpServletRequest request) {
-        Long userId = data.get("userId");
+    @RateLimit(key = "checkin:daily", time = 60, count = 5, limitType = RateLimit.LimitType.USER)
+    public Result<Checkin> dailyCheckin(HttpServletRequest request) {
+        // 从JWT令牌获取当前用户ID，而不是从请求参数获取
+        Long userId = SecurityUtils.getCurrentUserId();
         String ipAddress = getClientIp(request);
         try {
             Checkin checkin = checkinService.dailyCheckin(userId, ipAddress);
@@ -67,7 +74,8 @@ public class CheckinController {
 
     @PostMapping("/recheckin")
     public Result<Checkin> reCheckin(@RequestBody Map<String, Object> data, HttpServletRequest request) {
-        Long userId = Long.valueOf(data.get("userId").toString());
+        // 从JWT令牌获取当前用户ID
+        Long userId = SecurityUtils.getCurrentUserId();
         String dateStr = data.get("date").toString();
         LocalDate date = LocalDate.parse(dateStr);
         String ipAddress = getClientIp(request);
@@ -80,7 +88,9 @@ public class CheckinController {
     }
 
     @GetMapping("/history")
-    public Result<List<Checkin>> getHistory(@RequestParam Long userId) {
+    public Result<List<Checkin>> getHistory() {
+        // 从JWT令牌获取当前用户ID
+        Long userId = SecurityUtils.getCurrentUserId();
         return Result.success(checkinService.getHistory(userId));
     }
 }

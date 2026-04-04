@@ -101,8 +101,10 @@ const loadingStudents = ref(false)
 const studentSearch = ref('')
 
 watch(() => props.selectedCourseId, (newVal) => {
-  internalSelectedCourseId.value = newVal
-  if (newVal) handleCourseChange(newVal)
+  if (newVal && newVal !== internalSelectedCourseId.value) {
+    internalSelectedCourseId.value = newVal
+    handleCourseChange(newVal)
+  }
 })
 
 const handleCourseChange = async (courseId: number) => {
@@ -112,8 +114,9 @@ const handleCourseChange = async (courseId: number) => {
   try {
     const res: any = await getCourseStudentDetails(courseId)
     students.value = res.data || []
-  } catch (error) {
-    ElMessage.error('获取学生列表失败')
+  } catch (error: any) {
+    console.error('Fetch students error:', error)
+    ElMessage.error(error.message || '获取学生列表失败')
     students.value = []
   } finally {
     loadingStudents.value = false

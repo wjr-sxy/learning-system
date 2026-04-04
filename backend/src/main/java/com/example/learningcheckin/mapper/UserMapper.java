@@ -16,4 +16,7 @@ public interface UserMapper extends BaseMapper<User> {
 
     @Update("UPDATE sys_user SET points = points - #{amount} WHERE id = #{userId} AND points >= #{amount}")
     int deductPoints(@Param("userId") Long userId, @Param("amount") Integer amount);
+    
+    @Update("UPDATE sys_user SET points = points + #{amount} WHERE id = #{userId}")
+    int addPoints(@Param("userId") Long userId, @Param("amount") Integer amount);
 }

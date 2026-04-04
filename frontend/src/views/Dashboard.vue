@@ -229,10 +229,10 @@ const initChart = () => {
 const loadData = async () => {
     if (userStore.user) {
         try {
-            const statusRes: any = await getCheckinStatus(userStore.user.id)
+            const statusRes: any = await getCheckinStatus()
             isCheckedIn.value = statusRes.data
             
-            const historyRes: any = await getCheckinHistory(userStore.user.id)
+            const historyRes: any = await getCheckinHistory()
             history.value = historyRes.data
             
             // Init chart after data loaded
@@ -277,7 +277,7 @@ const handleCheckin = async () => {
   if (isCheckedIn.value) return
   if (!userStore.user) return
   try {
-      await dailyCheckin(userStore.user.id)
+      await dailyCheckin()
       ElMessage.success('打卡成功！获得 +10 积分')
       userStore.user.points += 10
       // Optimistic update
@@ -302,7 +302,7 @@ const handleReCheckin = async (date: string) => {
             }
         )
         
-        await reCheckin(userStore.user.id, date)
+        await reCheckin(date)
         ElMessage.success('补卡成功！消耗 20 积分')
         userStore.user.points -= 20
         loadData()
@@ -317,22 +317,160 @@ const handleReCheckin = async (date: string) => {
 <style scoped>
 .dashboard-container {
   min-height: 100vh;
-  background-color: var(--bg-color-base);
+  background: linear-gradient(135deg, #F5F7FA 0%, #E8ECF1 100%);
+}
+
+.main-header {
+  background: var(--bg-color-white) !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  padding: 0;
+  height: 64px;
+  line-height: 64px;
+  transition: all var(--transition-base);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.95) !important;
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.logo-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-section h1 {
+  margin: 0;
+  font-size: var(--font-xl);
+  font-weight: 700;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 0.5px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F9FA 100%);
+  border-radius: var(--radius-circle);
+  transition: all var(--transition-base);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.user-info:hover {
+  background: linear-gradient(135deg, #F8F9FA 0%, #EBEEF5 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+.points-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(135deg, #FFD26F 0%, #FF8C00 100%);
+  color: white;
+  padding: 6px 14px;
+  border-radius: var(--radius-circle);
+  font-size: var(--font-sm);
+  font-weight: 700;
+  transition: all var(--transition-base);
+  box-shadow: 0 2px 8px rgba(255, 140, 0, 0.3);
+  cursor: pointer;
+}
+
+.points-badge:hover {
+  background: linear-gradient(135deg, #FF8C00 0%, #FF6B00 100%);
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 4px 12px rgba(255, 140, 0, 0.4);
 }
 
 .welcome-section {
-  margin-top: 20px;
+  margin-top: 32px;
+  padding: 32px;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(102, 126, 234, 0.2);
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.1);
+  animation: fadeInDown 0.6s ease-out;
 }
 
 .welcome-title {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--font-2xl);
+  font-weight: 700;
   color: var(--text-primary);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
 .welcome-subtitle {
   margin: 8px 0 0;
+  font-size: var(--font-md);
   color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.action-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  transition: all var(--transition-base);
+  border-radius: var(--radius-lg) !important;
+  border: 1px solid var(--border-color-lighter);
+  animation: fadeInUp 0.6s ease-out;
+  animation-fill-mode: both;
+}
+
+.action-card:nth-child(1) { animation-delay: 0.1s; }
+.action-card:nth-child(2) { animation-delay: 0.2s; }
+.action-card:nth-child(3) { animation-delay: 0.3s; }
+
+.action-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15) !important;
+  border-color: var(--primary-color-light);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--font-md);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 24px 0;
 }
 
 .checkin-circle {
@@ -344,92 +482,222 @@ const handleReCheckin = async (date: string) => {
   display: flex;
   justify-content: center;
   align-items: center;
-  font-size: 18px;
-  font-weight: bold;
+  font-size: var(--font-lg);
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(64, 158, 255, 0.3);
+  transition: all var(--transition-base);
+  box-shadow: 0 8px 24px rgba(64, 158, 255, 0.4);
+  position: relative;
+  overflow: hidden;
+}
+
+.checkin-circle::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transform: translate(-50%, -50%);
+  transition: width 0.6s, height 0.6s;
+}
+
+.checkin-circle:hover::before {
+  width: 120px;
+  height: 120px;
 }
 
 .checkin-circle:hover {
-  transform: scale(1.05);
-  box-shadow: 0 6px 20px rgba(64, 158, 255, 0.4);
+  transform: scale(1.1) rotate(5deg);
+  box-shadow: 0 12px 32px rgba(64, 158, 255, 0.5);
 }
 
 .checkin-circle.checked {
   background: linear-gradient(135deg, #67C23A, #a8e063);
   cursor: default;
-  box-shadow: none;
+  box-shadow: 0 8px 24px rgba(103, 194, 58, 0.4);
+}
+
+.checkin-circle.checked:hover {
+  transform: scale(1.05);
+  box-shadow: 0 8px 24px rgba(103, 194, 58, 0.4);
 }
 
 .check-icon {
-  font-size: 40px;
+  font-size: 48px;
+  position: relative;
+  z-index: 1;
+  animation: checkBounce 0.6s ease-out;
+}
+
+@keyframes checkBounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.2); }
 }
 
 .checkin-tip {
-  font-size: 13px;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
+  margin-top: 12px;
+  font-weight: 500;
 }
 
 .quick-actions-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  padding: 20px 0;
+  gap: 24px;
+  padding: 24px 0;
 }
 
 .quick-action-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   cursor: pointer;
-  transition: transform 0.2s;
-  padding: 10px;
-  border-radius: 8px;
+  transition: all var(--transition-base);
+  padding: 20px;
+  border-radius: var(--radius-base);
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8F9FA 100%);
+  border: 1px solid var(--border-color-lighter);
 }
 
 .quick-action-item:hover {
-  transform: translateY(-5px);
-  background-color: var(--bg-color-base);
+  transform: translateY(-6px);
+  background: linear-gradient(135deg, #F8F9FA 0%, #EBEEF5 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  border-color: var(--primary-color-light);
 }
 
 .action-icon {
-  font-size: 32px;
+  font-size: 40px;
+  transition: all var(--transition-base);
 }
 
-.h-100 {
-  height: 100%;
+.quick-action-item:hover .action-icon {
+  transform: scale(1.2) rotate(10deg);
+}
+
+.quick-action-item span {
+  font-size: var(--font-base);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.history-card {
+  animation: fadeInUp 0.6s ease-out 0.4s;
+  animation-fill-mode: both;
 }
 
 .calendar-cell {
-    text-align: center;
-    height: 100%;
+  text-align: center;
+  height: 100%;
+  padding: 4px;
 }
+
 .check-mark {
-    color: var(--success-color);
-    font-weight: bold;
-    display: block;
-    margin-top: 4px;
+  color: var(--success-color);
+  font-weight: bold;
+  font-size: 18px;
+  display: block;
+  margin-top: 4px;
+  animation: bounceIn 0.5s ease-out;
 }
+
+@keyframes bounceIn {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
 .recheck-mark {
-    color: var(--el-color-warning);
-    font-weight: bold;
-    display: block;
-    margin-top: 4px;
-    cursor: pointer;
+  color: var(--warning-color);
+  font-weight: bold;
+  font-size: 14px;
+  display: block;
+  margin-top: 4px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-color-light);
+  color: white;
+  transition: all var(--transition-base);
 }
+
 .recheck-mark:hover {
-    text-decoration: underline;
+  background: var(--warning-color);
+  transform: scale(1.1);
 }
+
 :deep(.el-calendar-table .el-calendar-day) {
-    height: 60px;
-    padding: 8px;
+  height: 70px;
+  padding: 8px;
+  transition: all var(--transition-base);
+}
+
+:deep(.el-calendar-table .el-calendar-day:hover) {
+  background: var(--primary-color-lightest);
+  border-radius: var(--radius-sm);
+}
+
+:deep(.el-table) {
+  border-radius: var(--radius-base);
+  overflow: hidden;
+}
+
+:deep(.el-table th) {
+  background: var(--bg-color-base) !important;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+:deep(.el-table tr:hover) {
+  background: var(--primary-color-lightest) !important;
+}
+
+/* Responsive Adjustments */
+@media (max-width: 1200px) {
+  .header-content {
+    max-width: 100%;
+  }
 }
 
 @media (max-width: 768px) {
+  .header-content {
+    padding: 0 16px;
+  }
+  
+  .logo-section h1 {
+    font-size: var(--font-md);
+  }
+  
+  .welcome-section {
+    padding: 24px 20px;
+    margin-top: 20px;
+  }
+  
+  .welcome-title {
+    font-size: var(--font-xl);
+  }
+  
+  .welcome-subtitle {
+    font-size: var(--font-base);
+  }
+  
   .quick-actions-grid {
     grid-template-columns: repeat(1, 1fr);
+    gap: 16px;
+  }
+  
+  .checkin-circle {
+    width: 100px;
+    height: 100px;
+  }
+  
+  .check-icon {
+    font-size: 40px;
   }
 }
 </style>

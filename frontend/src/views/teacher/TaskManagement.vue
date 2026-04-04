@@ -66,6 +66,16 @@
     <!-- Create Task Dialog -->
     <el-dialog v-model="showCreateDialog" title="发布新任务" width="600px">
       <el-form :model="newTask" label-width="100px">
+        <el-form-item label="所属课程" required>
+          <el-select v-model="newTask.courseId" placeholder="请选择课程" style="width: 100%">
+            <el-option 
+              v-for="course in courses" 
+              :key="course.id" 
+              :label="course.name" 
+              :value="course.id" 
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="标题">
           <el-input v-model="newTask.title" />
         </el-form-item>
@@ -106,7 +116,7 @@
                     type="datetime" 
                     placeholder="选择截止时间" 
                     format="YYYY-MM-DD HH:mm"
-                    value-format="YYYY-MM-DD HH:mm:ss"
+                    value-format="YYYY-MM-DDTHH:mm:ss"
                     style="width: 100%"
                 />
             </el-form-item>
@@ -282,8 +292,10 @@
 import { ref, onMounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getTeacherTasks, createTask, getSubmissions, gradeSubmission, returnSubmission, getTaskStats, batchPass, batchReturn, deleteTask } from '../../api/task'
+import { getTeacherCourses as fetchTeacherCourses } from '../../api/course'
 import { uploadFile } from '../../api/file'
 import type { Task, TaskSubmission } from '../../api/task'
+import { useUserStore } from '../../stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
@@ -319,6 +331,8 @@ const selectedSubmissions = ref<TaskSubmission[]>([])
 const showFilePreview = ref(false)
 const previewFileUrl = ref('')
 const router = useRouter()
+const userStore = useUserStore()
+const courses = ref<any[]>([])
 
 const handlePreview = (url: string) => {
     previewFileUrl.value = url
@@ -337,6 +351,7 @@ const reminderConfig = ref<string[]>([])
 
 const dateRange = ref([])
 const newTask = ref({
+  courseId: undefined,
   title: '',
   content: '',
   deadline: '',
@@ -377,7 +392,17 @@ const handleRemoveAttachment = () => {
 
 onMounted(() => {
     loadTasks()
+    loadCourses()
 })
+
+const loadCourses = async () => {
+    try {
+        const res = await fetchTeacherCourses(userStore.user?.id)
+        courses.value = res.data || []
+    } catch (e) {
+        console.error('Failed to load courses:', e)
+    }
+}
 
 const currentSubmission = ref<TaskSubmission | null>(null)
 const gradeForm = ref({
@@ -482,12 +507,18 @@ const handleCreateTask = async () => {
     // Create a payload copy to avoid modifying the form data directly and to format dates
     const payload: any = { ...newTask.value }
 
+    if (!payload.courseId) {
+        ElMessage.warning('请选择所属课程')
+        return
+    }
+
     if (payload.isRecurring) {
         if (!payload.startDate || !payload.endDate) {
             ElMessage.warning('请选择起止日期')
             return
         }
-        // startDate/endDate are handled by handleDateRangeChange
+        // Clear deadline for recurring tasks to avoid format errors
+        payload.deadline = null
     } else {
         if (!payload.deadline) {
             ElMessage.warning('请选择截止时间')
@@ -507,11 +538,34 @@ const handleCreateTask = async () => {
     await createTask(payload)
     ElMessage.success('发布成功')
     showCreateDialog.value = false
+    resetTaskForm()
     loadTasks()
   } catch (e: any) {
     console.error('Create task error:', e)
     ElMessage.error(e.message || '发布失败')
   }
+}
+
+const resetTaskForm = () => {
+  newTask.value = {
+    courseId: undefined,
+    title: '',
+    content: '',
+    deadline: '',
+    rewardPoints: 10,
+    submitType: 'TEXT',
+    isRecurring: false,
+    frequency: 'DAILY',
+    startDate: '',
+    endDate: '',
+    makeupCount: 0,
+    makeupCostPercent: 100,
+    contentTemplate: '',
+    attachmentUrl: ''
+  }
+  dateRange.value = []
+  reminderConfig.value = []
+  attachmentList.value = []
 }
 
 const viewSubmissions = async (task: any) => {

@@ -53,9 +53,6 @@
                     </div>
                 </template>
                 <div ref="onlineChartRef" style="height: 300px;"></div>
-                <div class="online-stats-summary" style="margin-top: 10px; text-align: center;">
-                    <el-tag size="large" effect="plain">平均在线时长: {{ formatDuration(avgOnlineTime) }}</el-tag>
-                </div>
             </el-card>
         </el-col>
     </el-row>
@@ -65,7 +62,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { getDashboardStats } from '../../../api/admin'
-import { getPlatformOnlineStats } from '../../../api/stats'
+import { getOnlineStats } from '../../../api/stats'
 import * as echarts from 'echarts'
 
 const stats = ref({
@@ -75,7 +72,6 @@ const stats = ref({
   totalOrders: 0
 })
 
-const avgOnlineTime = ref(0)
 const onlineChartRef = ref(null)
 let chartInstance: any = null
 let pollingTimer: any = null
@@ -181,18 +177,17 @@ const updateChart = (current: number, peak: number) => {
 
 const fetchOnlineStats = async () => {
     try {
-        const res: any = await getPlatformOnlineStats()
-    if (!res || !res.data) {
-        console.warn('Platform stats response empty')
-        return
-    }
-    const { currentOnline = 0, peakOnline = 0, avgOnlineTime: avg = 0 } = res.data || {}
-    avgOnlineTime.value = avg
-    if (chartInstance) {
-        updateChart(currentOnline, peakOnline)
-    }
+        const res: any = await getOnlineStats()
+        if (!res || !res.data) {
+            console.warn('Online stats response empty')
+            return
+        }
+        const { currentOnline = 0, peakOnline = 0 } = res.data || {}
+        if (chartInstance) {
+            updateChart(currentOnline, peakOnline)
+        }
     } catch (error) {
-        console.error(error)
+        console.error('Failed to fetch online stats:', error)
     }
 }
 

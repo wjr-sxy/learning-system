@@ -105,20 +105,42 @@
                  </div>
 
                  <!-- Attachments -->
-                 <div v-if="currentSubmission.fileUrls" class="attachments-section">
+                 <div v-if="hasAttachments(currentSubmission.fileUrls)" class="attachments-section">
                     <h3 class="section-label">附件</h3>
                     <div class="attachment-list">
-                       <!-- Mock rendering for file urls -->
-                       <a 
-                         v-for="(url, index) in currentSubmission.fileUrls.split(',')" 
+                       <!-- File attachments -->
+                       <div 
+                         v-for="(url, index) in parseFileUrls(currentSubmission.fileUrls)" 
                          :key="index"
-                         :href="url"
-                         target="_blank"
-                         class="attachment-item"
+                         class="attachment-item-wrapper"
                        >
-                          <el-icon class="mr-2"><Document /></el-icon>
-                          <span>附件 {{ index + 1 }}</span>
-                       </a>
+                          <div class="attachment-info">
+                             <el-icon class="mr-2"><Document /></el-icon>
+                             <span class="attachment-name">附件 {{ index + 1 }}</span>
+                             <span class="attachment-type">{{ getFileType(url) }}</span>
+                          </div>
+                          <div class="attachment-actions">
+                             <el-button 
+                               v-if="isPreviewable(url)"
+                               type="primary" 
+                               link 
+                               size="small"
+                               @click="previewFile(url)"
+                             >
+                                <el-icon class="mr-1"><View /></el-icon>
+                                预览
+                             </el-button>
+                             <el-button 
+                               type="primary" 
+                               link 
+                               size="small"
+                               @click="downloadFile(url)"
+                             >
+                                <el-icon class="mr-1"><Download /></el-icon>
+                                下载
+                             </el-button>
+                          </div>
+                       </div>
                     </div>
                  </div>
               </div>
@@ -205,7 +227,79 @@
           </div>
        </div>
     </el-drawer>
+
   </div>
+
+  <!-- 文件预览对话框 -->
+  <el-dialog
+    v-model="previewVisible"
+    :title="previewTitle"
+    width="85%"
+    :close-on-click-modal="true"
+    destroy-on-close
+    class="preview-dialog"
+    :fullscreen="previewFullscreen"
+  >
+    <div class="preview-toolbar">
+      <el-button 
+        type="primary" 
+        link 
+        @click="previewFullscreen = !previewFullscreen"
+      >
+        <el-icon class="mr-1"><FullScreen /></el-icon>
+        {{ previewFullscreen ? '退出全屏' : '全屏' }}
+      </el-button>
+      <el-button type="primary" link @click="downloadFile(currentPreviewUrl)">
+        <el-icon class="mr-1"><Download /></el-icon>
+        下载
+      </el-button>
+    </div>
+    <div class="preview-content">
+      <!-- PDF 预览 -->
+      <vue-office-pdf 
+        v-if="previewType === 'pdf'"
+        :src="previewSrc"
+        style="height: 600px"
+      />
+      <!-- Word 预览 -->
+      <vue-office-docx 
+        v-else-if="previewType === 'docx'"
+        :src="previewSrc"
+        style="height: 600px"
+      />
+      <!-- Excel 预览 -->
+      <vue-office-excel 
+        v-else-if="previewType === 'xlsx'"
+        :src="previewSrc"
+        style="height: 600px"
+      />
+      <!-- 图片预览 -->
+      <img 
+        v-else-if="previewType === 'image'"
+        :src="previewSrc"
+        class="preview-image"
+        alt="预览图片"
+      />
+      <!-- 文本预览 -->
+      <pre 
+        v-else-if="previewType === 'txt'"
+        class="preview-text"
+      >{{ previewText }}</pre>
+      <!-- 不支持预览 -->
+      <div v-else class="preview-unsupported">
+        <el-icon :size="64" color="#909399"><Document /></el-icon>
+        <p>该文件格式暂不支持在线预览</p>
+        <p class="preview-hint">
+          支持的格式：PDF、Word(docx)、Excel(xlsx)、图片、文本<br>
+          旧版 Word(.doc) 和 PowerPoint 文件请下载后查看
+        </p>
+        <el-button type="primary" @click="downloadFile(currentPreviewUrl)">
+          <el-icon class="mr-1"><Download /></el-icon>
+          下载查看
+        </el-button>
+      </div>
+    </div>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
@@ -214,7 +308,25 @@ import { useRoute } from 'vue-router'
 import { getSubmissions, gradeSubmission, returnSubmission, getTemplates, createTemplate, deleteTemplate, useTemplate, getTask } from '../../api/task'
 import { useUserStore } from '../../stores/user'
 import { ElMessage } from 'element-plus'
-import { Clock, CopyDocument, Document, Collection, EditPen } from '@element-plus/icons-vue'
+import { Clock, CopyDocument, Document, Collection, EditPen, View, Download, FullScreen } from '@element-plus/icons-vue'
+
+// 导入预览组件
+import VueOfficePdf from '@vue-office/pdf'
+import VueOfficeDocx from '@vue-office/docx'
+import VueOfficeExcel from '@vue-office/excel'
+
+// 导入预览组件样式（pdf 不需要额外样式）
+import '@vue-office/docx/lib/index.css'
+import '@vue-office/excel/lib/index.css'
+
+// 预览相关状态
+const previewVisible = ref(false)
+const previewType = ref('')
+const previewSrc = ref('')
+const previewText = ref('')
+const previewTitle = ref('文件预览')
+const previewFullscreen = ref(false)
+const currentPreviewUrl = ref('')
 
 const route = useRoute()
 const userStore = useUserStore()
@@ -382,6 +494,156 @@ const getStatusText = (status: number) => {
 
 const viewHistory = () => {
     ElMessage.info('历史版本功能开发中')
+}
+
+const hasAttachments = (fileUrls: string | null | undefined): boolean => {
+    if (!fileUrls) return false
+    const urls = parseFileUrls(fileUrls)
+    return urls.length > 0
+}
+
+const parseFileUrls = (fileUrls: string): string[] => {
+    if (!fileUrls) return []
+    const trimmed = fileUrls.trim()
+    if (!trimmed || trimmed === '[]' || trimmed === 'null' || trimmed === 'undefined') return []
+    
+    try {
+        // 尝试解析为 JSON 数组
+        const parsed = JSON.parse(trimmed)
+        if (Array.isArray(parsed)) {
+            return parsed.filter(url => url && typeof url === 'string')
+        }
+        // 解析成功但不是数组，返回空
+        return []
+    } catch (e) {
+        // 不是 JSON 格式，尝试按逗号分割
+        return trimmed.split(',').map(url => url.trim()).filter(url => url && url !== '[]')
+    }
+}
+
+const getFullFileUrl = (url: string) => {
+    if (!url) return ''
+    // 去除前后空格
+    const trimmedUrl = url.trim()
+    if (!trimmedUrl) return ''
+    // 如果已经是完整URL，直接返回
+    if (trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://')) {
+        return trimmedUrl
+    }
+    // 确保URL以/开头
+    const path = trimmedUrl.startsWith('/') ? trimmedUrl : '/' + trimmedUrl
+    // 对URL进行编码，处理空格和特殊字符
+    const encodedPath = encodeURI(path)
+    // 使用后端地址
+    return `http://localhost:8081${encodedPath}`
+}
+
+// 获取文件类型
+const getFileType = (url: string): string => {
+    if (!url) return ''
+    const ext = url.split('.').pop()?.toLowerCase() || ''
+    const typeMap: Record<string, string> = {
+        'pdf': 'PDF',
+        'doc': 'Word',
+        'docx': 'Word',
+        'xls': 'Excel',
+        'xlsx': 'Excel',
+        'ppt': 'PPT',
+        'pptx': 'PPT',
+        'jpg': '图片',
+        'jpeg': '图片',
+        'png': '图片',
+        'gif': '图片',
+        'mp4': '视频',
+        'mp3': '音频',
+        'txt': '文本'
+    }
+    return typeMap[ext] || ext.toUpperCase()
+}
+
+// 判断是否可预览
+const isPreviewable = (url: string): boolean => {
+    if (!url) return false
+    const ext = url.split('.').pop()?.toLowerCase() || ''
+    // 支持所有常见格式的预览（doc 和 docx 都尝试预览）
+    const previewableTypes = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png', 'gif', 'txt']
+    return previewableTypes.includes(ext)
+}
+
+// 预览文件
+const previewFile = async (url: string) => {
+    const fullUrl = getFullFileUrl(url)
+    const ext = url.split('.').pop()?.toLowerCase() || ''
+    const fileName = url.split('/').pop() || '文件'
+    
+    currentPreviewUrl.value = url
+    previewTitle.value = `预览: ${fileName}`
+    previewFullscreen.value = false
+    
+    // PDF 预览
+    if (ext === 'pdf') {
+        previewType.value = 'pdf'
+        previewSrc.value = fullUrl
+        previewVisible.value = true
+        return
+    }
+    
+    // Word 预览 (docx 原生支持，doc 尝试预览)
+    if (ext === 'docx' || ext === 'doc') {
+        previewType.value = 'docx'
+        previewSrc.value = fullUrl
+        previewVisible.value = true
+        return
+    }
+    
+    // Excel 预览 (xlsx 原生支持，xls 尝试预览)
+    if (ext === 'xlsx' || ext === 'xls') {
+        previewType.value = 'xlsx'
+        previewSrc.value = fullUrl
+        previewVisible.value = true
+        return
+    }
+    
+    // 图片预览
+    if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
+        previewType.value = 'image'
+        previewSrc.value = fullUrl
+        previewVisible.value = true
+        return
+    }
+    
+    // 文本文件预览
+    if (ext === 'txt') {
+        previewType.value = 'txt'
+        try {
+            const response = await fetch(fullUrl)
+            const text = await response.text()
+            previewText.value = text
+            previewVisible.value = true
+        } catch (error) {
+            ElMessage.error('加载文本文件失败')
+        }
+        return
+    }
+    
+    // 其他格式提示不支持
+    previewType.value = 'unsupported'
+    previewVisible.value = true
+}
+
+// 下载文件
+const downloadFile = (url: string) => {
+    const fullUrl = getFullFileUrl(url)
+    const fileName = url.split('/').pop() || 'download'
+    
+    // 创建临时链接下载
+    const link = document.createElement('a')
+    link.href = fullUrl
+    link.download = fileName
+    link.target = '_blank'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
 }
 
 onMounted(() => {
@@ -620,19 +882,106 @@ onMounted(() => {
     gap: 1rem;
 }
 
-.attachment-item {
+.attachment-item-wrapper {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     padding: 0.75rem;
     border: 1px solid #e5e7eb;
-    border-radius: 0.25rem;
-    color: #2563eb;
-    text-decoration: none;
-    transition: background-color 0.2s;
+    border-radius: 0.5rem;
+    background-color: white;
+    transition: all 0.2s;
 }
 
-.attachment-item:hover {
+.attachment-item-wrapper:hover {
     background-color: #f9fafb;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.attachment-info {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.attachment-name {
+    color: #1f2937;
+    font-weight: 500;
+}
+
+.attachment-type {
+    font-size: 0.75rem;
+    color: #6b7280;
+    background-color: #f3f4f6;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.25rem;
+}
+
+.attachment-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* Preview Dialog */
+.preview-dialog :deep(.el-dialog__body) {
+    padding: 0;
+}
+
+.preview-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #e5e7eb;
+    background-color: #f9fafb;
+}
+
+.preview-content {
+    padding: 1rem;
+    min-height: 400px;
+    max-height: 70vh;
+    overflow: auto;
+}
+
+.preview-image {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+}
+
+.preview-text {
+    background-color: #f9fafb;
+    padding: 1rem;
+    border-radius: 0.5rem;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-family: monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    max-height: 600px;
+    overflow: auto;
+}
+
+.preview-unsupported {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem 2rem;
+    text-align: center;
+}
+
+.preview-unsupported p {
+    margin: 1rem 0;
+    color: #6b7280;
+}
+
+.preview-unsupported .preview-hint {
+    font-size: 0.875rem;
+    color: #9ca3af;
+    margin-bottom: 1.5rem;
+    line-height: 1.6;
 }
 
 /* Grading Panel */

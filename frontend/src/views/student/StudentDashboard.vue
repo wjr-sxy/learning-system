@@ -191,17 +191,6 @@ onMounted(async () => {
   // Initial sync with database to get accurate start time
   await userStore.fetchTodayOnlineTime()
 
-  // Start local ticker (visual only)
-  timer = setInterval(() => {
-    // Use store method to update both total and today seconds, and accumulate pending seconds
-    userStore.updateOnlineTime(1)
-  }, 1000)
-  
-  // Start heartbeat sync (every 30 seconds)
-  syncTimer = setInterval(() => {
-    userStore.syncOnlineTime()
-  }, 30000)
-  
   // Load courses
   loadCourses()
   
@@ -269,18 +258,7 @@ const handleBeforeUnload = () => {
 }
 
 onUnmounted(() => {
-  if (timer) {
-    clearInterval(timer)
-    timer = null
-  }
-  if (syncTimer) {
-    clearInterval(syncTimer)
-    syncTimer = null
-  }
-  
-  // Try one last sync when component unmounts
-  userStore.syncOnlineTime()
-  
+  // Global heartbeat in App.vue handles the sync
   window.removeEventListener('beforeunload', handleBeforeUnload)
 })
 

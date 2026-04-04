@@ -190,7 +190,10 @@ public class DatabaseInitializer implements CommandLineRunner {
         String[] statsMigration = {
             "ALTER TABLE `sys_daily_online_stats` CHANGE COLUMN `duration_seconds` `online_seconds` INT DEFAULT 0 COMMENT '当日在线秒数'",
             "ALTER TABLE `sys_daily_online_stats` ADD COLUMN IF NOT EXISTS `last_active_time` DATETIME DEFAULT NULL COMMENT '最后活跃时间'",
-            // 如果 create_time/update_time 存在，可以保留或忽略，这里我们主要确保 user 指定的字段存在
+            // Clean up duplicates before adding unique key
+            "DELETE t1 FROM sys_daily_online_stats t1 INNER JOIN sys_daily_online_stats t2 WHERE t1.id < t2.id AND t1.user_id = t2.user_id AND t1.stats_date = t2.stats_date",
+            // Ensure unique key exists
+            "ALTER TABLE `sys_daily_online_stats` ADD UNIQUE KEY `uk_user_date` (`user_id`,`stats_date`)"
         };
         executeSafe(statsMigration);
 

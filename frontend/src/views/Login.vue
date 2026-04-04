@@ -176,10 +176,11 @@ const handleRegister = async () => {
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 100vh;
-  background: var(--login-bg-gradient);
+  min-height: 100vh;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   position: relative;
   overflow: hidden;
+  padding: 20px;
 }
 
 /* Background Decorations */
@@ -187,20 +188,22 @@ const handleRegister = async () => {
 .login-container::after {
   content: '';
   position: absolute;
-  width: 300px;
-  height: 300px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.1);
   animation: float 6s ease-in-out infinite;
 }
 
 .login-container::before {
+  width: 400px;
+  height: 400px;
   top: -100px;
   left: -100px;
   animation-delay: 0s;
 }
 
 .login-container::after {
+  width: 300px;
+  height: 300px;
   bottom: -150px;
   right: -150px;
   animation-delay: 3s;
@@ -216,56 +219,91 @@ const handleRegister = async () => {
 }
 
 .login-card {
-  width: 420px;
-  max-width: 90%;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
-  transition: all 0.3s ease;
-  border: none;
+  width: 100%;
+  max-width: 440px;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(20px);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  transition: all var(--transition-base);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
 }
 
 .login-card:hover {
   transform: translateY(-5px);
-  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.35);
 }
 
 .login-card :deep(.el-card__header) {
-  background: var(--login-bg-gradient);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   text-align: center;
-  padding: 24px !important;
+  padding: 32px 24px !important;
+  border-bottom: none;
 }
 
 .login-card :deep(.el-card__header h2) {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--font-2xl);
   font-weight: 600;
   color: white;
-  text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  text-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  letter-spacing: 1px;
 }
 
 .login-card :deep(.el-card__body) {
-  padding: 32px !important;
+  padding: 40px 32px !important;
 }
 
-.avatar-uploader .el-upload {
-  border: 2px dashed var(--border-color-light);
-  border-radius: 12px;
+.login-form {
+  max-width: 100%;
+}
+
+.login-form :deep(.el-form-item) {
+  margin-bottom: 24px;
+}
+
+.login-form :deep(.el-input__wrapper) {
+  border-radius: var(--radius-base);
+  padding: 12px 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  transition: all var(--transition-base);
+  border: 1px solid var(--border-color-light);
+}
+
+.login-form :deep(.el-input__wrapper:hover) {
+  border-color: var(--primary-color-light);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.15);
+}
+
+.login-form :deep(.el-input__wrapper.is-focus) {
+  border-color: var(--primary-color);
+  box-shadow: 0 4px 16px rgba(64, 158, 255, 0.25);
+}
+
+.avatar-uploader {
+  display: flex;
+  justify-content: center;
+  margin: 16px 0;
+}
+
+.avatar-uploader :deep(.el-upload) {
+  border: 2px dashed var(--border-color-base);
+  border-radius: var(--radius-lg);
   cursor: pointer;
   position: relative;
   overflow: hidden;
-  transition: all 0.3s ease;
+  transition: all var(--transition-base);
   background: var(--bg-color-base);
 }
 
-.avatar-uploader .el-upload:hover {
+.avatar-uploader :deep(.el-upload:hover) {
   border-color: var(--primary-color);
   background: var(--primary-color-lightest);
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(64, 158, 255, 0.15);
+  box-shadow: 0 8px 24px rgba(64, 158, 255, 0.2);
 }
 
 .avatar-uploader-icon {
@@ -277,6 +315,12 @@ const handleRegister = async () => {
   display: flex;
   justify-content: center;
   align-items: center;
+  transition: all var(--transition-base);
+}
+
+.avatar-uploader :deep(.el-upload:hover) .avatar-uploader-icon {
+  color: var(--primary-color);
+  transform: scale(1.1);
 }
 
 .avatar {
@@ -284,87 +328,80 @@ const handleRegister = async () => {
   height: 120px;
   display: block;
   object-fit: cover;
-  border-radius: 12px;
-  transition: all 0.3s ease;
+  border-radius: var(--radius-lg);
+  transition: all var(--transition-base);
 }
 
 .avatar:hover {
   transform: scale(1.05);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
 }
 
-/* Form Styles */
-.login-card :deep(.el-form) {
-  max-width: 100%;
+.login-btn {
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px 24px;
+  font-size: var(--font-md);
+  font-weight: 600;
+  border-radius: var(--radius-base);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4);
+  transition: all var(--transition-base);
+  letter-spacing: 0.5px;
 }
 
-.login-card :deep(.el-form-item) {
-  margin-bottom: 24px;
+.login-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
 }
 
-.login-card :deep(.el-form-item__label) {
-  font-weight: 500;
-  color: var(--text-primary);
-  font-size: 14px;
+.login-btn:active {
+  transform: translateY(0);
 }
 
 .toggle-btn {
   font-weight: 600;
-  font-size: 15px;
-  color: #667eea !important; /* Matches gradient start color */
-  transition: all 0.3s ease;
-  margin-top: 8px;
+  font-size: var(--font-base);
+  color: #667eea !important;
+  transition: all var(--transition-base);
+  margin-top: 12px;
+  padding: 8px 16px;
 }
 
 .toggle-btn:hover {
-  color: #764ba2 !important; /* Matches gradient end color */
+  color: #764ba2 !important;
   transform: scale(1.05);
-  text-decoration: underline;
-}
-
-.login-card :deep(.el-input__wrapper) {
-  border-radius: 10px;
-  transition: all 0.3s ease;
-}
-
-.login-card :deep(.el-button) {
-  width: 100%;
-  margin-top: 8px;
-  padding: 12px;
-  font-size: 15px;
-  border-radius: 10px;
-  transition: all 0.3s ease;
-}
-
-.login-card :deep(.el-button--primary) {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border: none;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-}
-
-.login-card :deep(.el-button--primary:hover) {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(102, 126, 234, 0.6);
-}
-
-.login-card :deep(.el-button + .el-button) {
-  margin-left: 12px;
+  background: rgba(102, 126, 234, 0.05);
+  border-radius: var(--radius-sm);
 }
 
 /* Responsive Adjustments */
 @media (max-width: 768px) {
+  .login-container {
+    padding: 16px;
+  }
+  
   .login-card {
-    margin: 0 20px;
+    max-width: 100%;
+  }
+  
+  .login-card :deep(.el-card__header) {
+    padding: 24px 20px !important;
+  }
+  
+  .login-card :deep(.el-card__header h2) {
+    font-size: var(--font-xl);
   }
   
   .login-card :deep(.el-card__body) {
-    padding: 24px !important;
+    padding: 28px 24px !important;
   }
   
-  .login-card :deep(.el-button + .el-button) {
-    margin-left: 0;
-    margin-top: 12px;
-    width: 100%;
+  .avatar-uploader-icon,
+  .avatar {
+    width: 100px;
+    height: 100px;
   }
 }
 </style>

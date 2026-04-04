@@ -91,4 +91,43 @@ public class StudyPlanController {
             return Result.error(400, "Update failed: " + e.getMessage());
         }
     }
+
+    @GetMapping("/daily-points")
+    public Result<Integer> getDailyPoints(@RequestParam Long userId) {
+        return Result.success(studyPlanService.getDailyPlanPoints(userId));
+    }
+
+    // Teacher: Get course plans
+    @GetMapping("/course/{courseId}")
+    public Result<List<StudyPlan>> getCoursePlans(@PathVariable Long courseId, @RequestParam(required = false) Long creatorId) {
+        return Result.success(studyPlanService.getCoursePlans(courseId, creatorId));
+    }
+
+    // Teacher: Distribute plan to course students
+    @PostMapping("/{planId}/distribute")
+    public Result<String> distributePlan(@PathVariable Long planId, @RequestBody java.util.Map<String, Long> body) {
+        Long courseId = body.get("courseId");
+        if (courseId == null) {
+            return Result.error(400, "courseId is required");
+        }
+        try {
+            studyPlanService.distributePlanToCourse(planId, courseId);
+            return Result.success("Plan distributed successfully");
+        } catch (Exception e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
+
+    // Teacher: Add task to plan (alternative endpoint)
+    @PostMapping("/{planId}/tasks")
+    public Result<StudyPlanTask> addTaskToPlan(@PathVariable Long planId, @RequestBody java.util.Map<String, String> body) {
+        String content = body.get("content");
+        if (content == null || content.trim().isEmpty()) {
+            return Result.error(400, "Task content is required");
+        }
+        StudyPlanTask task = new StudyPlanTask();
+        task.setPlanId(planId);
+        task.setDescription(content);
+        return Result.success(studyPlanService.addTask(task));
+    }
 }

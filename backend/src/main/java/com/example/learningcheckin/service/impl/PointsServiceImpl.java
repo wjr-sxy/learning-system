@@ -30,13 +30,11 @@ public class PointsServiceImpl extends ServiceImpl<PointsRecordMapper, PointsRec
     public void addPoints(Long userId, Integer amount, String description) {
         if (amount <= 0) return;
 
-        User user = userMapper.selectById(userId);
-        if (user == null) {
-            throw new RuntimeException("User not found");
+        // 使用数据库原子操作，避免并发问题
+        int rows = userMapper.addPoints(userId, amount);
+        if (rows == 0) {
+            throw new RuntimeException("用户不存在");
         }
-
-        user.setPoints(user.getPoints() + amount);
-        userMapper.updateById(user);
 
         PointsRecord pr = new PointsRecord();
         pr.setUserId(userId);

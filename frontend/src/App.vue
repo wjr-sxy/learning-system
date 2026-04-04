@@ -15,6 +15,7 @@ import { ElNotification } from 'element-plus'
 const userStore = useUserStore()
 const friendStore = useFriendStore()
 let heartbeatTimer: any = null
+let tickerTimer: any = null
 let websocket: WebSocket | null = null
 
 const connectWebSocket = () => {
@@ -104,6 +105,7 @@ const connectWebSocket = () => {
 
 const startHeartbeat = () => {
   if (heartbeatTimer) clearInterval(heartbeatTimer)
+  if (tickerTimer) clearInterval(tickerTimer)
   
   // Connect WS
   connectWebSocket()
@@ -115,14 +117,19 @@ const startHeartbeat = () => {
       })
   }
 
+  // Global Ticker: Accumulate 1 second every second
+  tickerTimer = setInterval(() => {
+    if (userStore.user && userStore.token) {
+        userStore.updateOnlineTime(1)
+    }
+  }, 1000)
+
+  // Global Sync: Sync with backend every 30 seconds
   heartbeatTimer = setInterval(() => {
     if (userStore.user && userStore.token) {
-      const duration = 60 // 60 seconds
-      sendHeartbeat({ userId: userStore.user.id, duration }).then(() => {
-        userStore.updateOnlineTime(duration)
-      }).catch(err => console.error('Heartbeat failed:', err.response || err))
+      userStore.syncOnlineTime()
     }
-  }, 60000)
+  }, 30000)
 }
 
 const stopHeartbeat = () => {
@@ -130,6 +137,15 @@ const stopHeartbeat = () => {
     clearInterval(heartbeatTimer)
     heartbeatTimer = null
   }
+  if (tickerTimer) {
+    clearInterval(tickerTimer)
+    tickerTimer = null
+  }
+  // Try to sync one last time
+  if (userStore.user && userStore.token) {
+      userStore.syncOnlineTime()
+  }
+  
   if (websocket) {
       websocket.close()
       websocket = null

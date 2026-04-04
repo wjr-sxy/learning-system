@@ -1,15 +1,15 @@
 import request from '../utils/request'
 
 export const getUserPlans = (userId: number) => {
-  return request.get('/study-plan', { params: { userId } })
+  return request.get(`/study-plan/user/${userId}`)
 }
 
 export const createPlan = (plan: any) => {
-  return request.post('/study-plan', plan)
+  return request.post('/study-plan/create', plan)
 }
 
 export const updatePlan = (plan: any) => {
-  return request.put('/study-plan', plan)
+  return request.put('/study-plan/update', plan)
 }
 
 export const deletePlan = (id: number) => {
@@ -17,11 +17,11 @@ export const deletePlan = (id: number) => {
 }
 
 export const completePlan = (id: number) => {
-  return request.put(`/study-plan/${id}/complete`)
+  return request.post(`/study-plan/${id}/complete`)
 }
 
 export const updateProgress = (id: number, data: { completedTasks: number, totalTasks: number, note: string }) => {
-  return request.put(`/study-plan/${id}/progress`, data)
+  return request.post(`/study-plan/${id}/progress`, null, { params: { completed: data.completedTasks, total: data.totalTasks } })
 }
 
 export const getProgressHistory = (id: number) => {
@@ -33,15 +33,16 @@ export const getPlanTasks = (planId: number) => {
 }
 
 export const addTask = (planId: number, task: any) => {
-  return request.post(`/study-plan/${planId}/tasks`, task)
+  // Ensure planId is in the task object
+  return request.post('/study-plan/task/add', { ...task, planId })
 }
 
 export const deleteTask = (taskId: number) => {
-  return request.delete(`/study-plan/tasks/${taskId}`)
+  return request.delete(`/study-plan/task/${taskId}`)
 }
 
 export const updateTaskStatus = (taskId: number, status: number) => {
-  return request.put(`/study-plan/tasks/${taskId}/status`, { status })
+  return request.put(`/study-plan/task/${taskId}/status`, null, { params: { status } })
 }
 
 export const getDailyPoints = (userId: number) => {

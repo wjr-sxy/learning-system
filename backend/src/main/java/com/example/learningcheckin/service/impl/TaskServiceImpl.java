@@ -27,8 +27,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Service
 public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements ITaskService {
+
+    private static final Logger logger = LoggerFactory.getLogger(TaskServiceImpl.class);
 
     @Autowired
     private TaskSubmissionMapper submissionMapper;
@@ -57,8 +62,16 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements IT
     @Override
     @Transactional
     public Task createTask(Task task) {
+        logger.info("Creating task: {}", task);
+
+        // Basic validation
+        if (task.getCourseId() == null) {
+            throw new RuntimeException("Course ID is required.");
+        }
+        
         // Sensitive word check
         if (sensitiveWordService.containsSensitive(task.getTitle()) || sensitiveWordService.containsSensitive(task.getContent())) {
+            logger.warn("Task creation failed due to sensitive words. Title: {}, Content: {}", task.getTitle(), task.getContent());
             throw new RuntimeException("Task title or content contains sensitive words.");
         }
 
@@ -71,23 +84,31 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements IT
         if (task.getRewardPoints() != null && task.getRewardPoints() > 0) {
             double multiplier = configService.getPointsMultiplier();
             task.setRewardPoints((int) (task.getRewardPoints() * multiplier));
+            logger.info("Applied points multiplier: {}, new points: {}", multiplier, task.getRewardPoints());
         }
         
         save(task);
+        logger.info("Task saved with ID: {}", task.getId());
 
         // Notify enrolled students if published
         if (task.getStatus() == 1) {
-            List<User> students = courseService.getCourseStudents(task.getCourseId());
-            for (User student : students) {
-                // Save to DB
-                notificationService.sendNotification(student.getId(), 
-                    "新任务发布: " + task.getTitle(), 
-                    "课程发布了新任务，请及时查看。", 
-                    "TASK");
-                
-                // Real-time push
-                NotificationWebSocket.sendInfo(student.getId(), 
-                    String.format("{\"type\":\"NEW_TASK\", \"taskId\":%d, \"title\":\"%s\"}", task.getId(), task.getTitle()));
+            try {
+                List<User> students = courseService.getCourseStudents(task.getCourseId());
+                logger.info("Notifying {} students for task {}", students.size(), task.getId());
+                for (User student : students) {
+                    // Save to DB
+                    notificationService.sendNotification(student.getId(), 
+                        "新任务发布: " + task.getTitle(), 
+                        "课程发布了新任务，请及时查看。", 
+                        "TASK");
+                    
+                    // Real-time push
+                    NotificationWebSocket.sendInfo(student.getId(), 
+                        String.format("{\"type\":\"NEW_TASK\", \"taskId\":%d, \"title\":\"%s\"}", task.getId(), task.getTitle()));
+                }
+            } catch (Exception e) {
+                logger.error("Error sending notifications for task " + task.getId(), e);
+                // Don't fail the task creation if notifications fail
             }
         }
 
