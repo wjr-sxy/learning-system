@@ -6,6 +6,7 @@ import Shop from '../views/Shop.vue'
 import Leaderboard from '../views/Leaderboard.vue'
 import PointsCenter from '../views/PointsCenter.vue'
 import StudentDashboard from '../views/student/StudentDashboard.vue'
+import StudentCourses from '../views/student/StudentCourses.vue'
 import TeacherDashboard from '../views/teacher/TeacherDashboard.vue'
 import TaskManagement from '../views/teacher/TaskManagement.vue'
 import AdminDashboard from '../views/admin/AdminDashboard.vue'
@@ -81,6 +82,12 @@ const router = createRouter({
       path: '/student-dashboard',
       name: 'student-dashboard',
       component: StudentDashboard,
+      meta: { requiresAuth: true, role: 'USER' }
+    },
+    {
+      path: '/student/courses',
+      name: 'student-courses',
+      component: StudentCourses,
       meta: { requiresAuth: true, role: 'USER' }
     },
     {

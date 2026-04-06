@@ -32,7 +32,7 @@
         
         <div v-else class="friend-grid">
           <el-card 
-            v-for="friend in friendStore.friends" 
+            v-for="friend in friendsWithOnlineStatus" 
             :key="friend.id" 
             class="friend-card" 
             shadow="hover" 
@@ -60,7 +60,9 @@
                    <el-tag v-if="friend.college" size="small" effect="plain" round>{{ friend.college }}</el-tag>
                 </div>
                 <div class="status-text">
-                   <span v-if="friend.isOnline" class="online-text">当前在线</span>
+                   <span v-if="friend.isOnline" class="online-text">
+                     <el-icon><User /></el-icon> 当前在线
+                   </span>
                    <span v-else>上次活跃: {{ formatLastActive(friend.lastActiveTime) }}</span>
                 </div>
               </div>
@@ -80,6 +82,17 @@
                    >
                      <el-icon class="mr-1"><Bell /></el-icon>
                      {{ friend.isCheckedIn ? '今日已学' : (friend.isReminded ? '已提醒' : '催打卡') }}
+                   </el-button>
+                 </el-tooltip>
+                 
+                 <el-tooltip content="戳一戳" placement="top">
+                   <el-button 
+                     type="warning" 
+                     :disabled="!friend.isOnline"
+                     class="action-btn poke-btn"
+                     @click="handlePoke(friend)"
+                   >
+                     <el-icon><Pointer /></el-icon>
                    </el-button>
                  </el-tooltip>
                  
@@ -193,16 +206,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useFriendStore } from '../stores/friend'
-import { Plus, Search, User, Message, Delete, Bell, Check } from '@element-plus/icons-vue'
-import { ElMessageBox, ElMessage } from 'element-plus'
+import { useOnlineStatusStore } from '../stores/onlineStatus'
+import { Plus, Search, User, Message, Delete, Bell, Check, Pointer } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 import AvatarFrame from '@/components/AvatarFrame.vue'
 
 const router = useRouter()
 const friendStore = useFriendStore()
+const onlineStatusStore = useOnlineStatusStore()
 const activeTab = ref('list')
 const showAddDialog = ref(false)
 const searchKeyword = ref('')
@@ -221,6 +236,14 @@ const colleges = [
   '理学院',
   '艺术学院'
 ]
+
+// Computed property for friends with real-time online status
+const friendsWithOnlineStatus = computed(() => {
+  return friendStore.friends.map(friend => ({
+    ...friend,
+    isOnline: onlineStatusStore.isUserOnline(friend.id)
+  }))
+})
 
 const formatLastActive = (time: string) => {
     if (!time) return '很久以前'
@@ -260,17 +283,84 @@ const handleRemind = (friend: any) => {
     })
 }
 
+const handlePoke = (friend: any) => {
+  if (!friend.isOnline) {
+    ElMessage.warning('好友当前不在线，无法互动')
+    return
+  }
+  onlineStatusStore.pokeFriend(friend.id)
+  ElMessage.success(`你戳了戳 ${friend.fullName || friend.username}`)
+}
+
 const confirmDelete = (friend: any) => {
     friendStore.deleteFriend(friend.id)
 }
 
-const goBack = () => {
-    router.push('/dashboard')
+// WebSocket for notifications
+let notificationSocket: WebSocket | null = null
+
+const connectNotificationSocket = () => {
+    const token = sessionStorage.getItem('active_token')
+    if (!token) return
+    
+    const wsUrl = `ws://localhost:8081/ws/notification?token=${token}`
+    notificationSocket = new WebSocket(wsUrl)
+    
+    notificationSocket.onopen = () => {
+        console.log('Friends notification WebSocket connected')
+    }
+    
+    notificationSocket.onmessage = (event) => {
+        try {
+            const data = JSON.parse(event.data)
+            if (data.type === 'FRIEND_REQUEST') {
+                // Refresh friend requests list
+                friendStore.loadRequests()
+                ElNotification({
+                    title: '好友请求',
+                    message: '您收到一个新的好友请求',
+                    type: 'info'
+                })
+            } else if (data.type === 'FRIEND_ACCEPT') {
+                // Refresh friend list
+                friendStore.loadFriends()
+                ElNotification({
+                    title: '好友通知',
+                    message: '您的好友请求已被接受',
+                    type: 'success'
+                })
+            }
+        } catch (e) {
+            console.error('WebSocket message parse error', e)
+        }
+    }
+    
+    notificationSocket.onclose = () => {
+        console.log('Friends notification WebSocket closed')
+    }
+}
+
+const disconnectNotificationSocket = () => {
+    if (notificationSocket) {
+        notificationSocket.close()
+        notificationSocket = null
+    }
 }
 
 onMounted(() => {
     friendStore.loadFriends()
     friendStore.loadRequests()
+    // Connect to online status WebSocket
+    onlineStatusStore.connect()
+    onlineStatusStore.startHeartbeat()
+    // Connect to notification WebSocket
+    connectNotificationSocket()
+})
+
+onUnmounted(() => {
+    onlineStatusStore.disconnect()
+    onlineStatusStore.stopHeartbeat()
+    disconnectNotificationSocket()
 })
 </script>
 
@@ -328,7 +418,7 @@ onMounted(() => {
 /* Friend Grid Layout */
 .friend-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
     gap: 20px;
     margin-top: 20px;
 }
@@ -344,8 +434,9 @@ onMounted(() => {
 .card-content {
   display: flex;
   align-items: center;
-  padding: 20px;
-  gap: 20px;
+  padding: 16px;
+  gap: 12px;
+  flex-wrap: nowrap;
 }
 
 .avatar-wrapper {
@@ -372,7 +463,7 @@ onMounted(() => {
 .name-row {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -387,6 +478,7 @@ onMounted(() => {
   font-size: 12px;
   color: var(--text-secondary);
   margin-top: 4px;
+  text-align: left;
 }
 
 .online-text {
@@ -397,15 +489,33 @@ onMounted(() => {
 .actions-wrapper {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 8px;
-  width: 100%;
-  justify-content: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .remind-btn {
-  flex: 1;
-  max-width: 120px;
+  padding: 8px 16px;
+}
+
+.poke-btn {
+  padding: 8px 12px;
+}
+
+.poke-btn:not(:disabled) {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 /* Request List */

@@ -66,6 +66,11 @@ public class CourseServiceImpl extends ServiceImpl<CourseMapper, Course> impleme
     }
 
     @Override
+    public List<com.example.learningcheckin.dto.StudentCourseDTO> getStudentCoursesWithDetails(Long studentId) {
+        return baseMapper.selectStudentCoursesWithDetails(studentId);
+    }
+
+    @Override
     public List<User> getCourseStudents(Long courseId) {
         List<CourseStudent> relations = courseStudentMapper.selectList(
                 new LambdaQueryWrapper<CourseStudent>().eq(CourseStudent::getCourseId, courseId)

@@ -98,6 +98,18 @@
                       </el-card>
                     </el-col>
                     <el-col :span="6" class="mb-4">
+                      <div @click="showReCheckinDialog" class="action-card-wrapper">
+                        <el-card shadow="hover" class="action-card card-hover">
+                          <div class="card-content">
+                            <div class="action-icon-wrapper recheckin-icon">
+                              <el-icon size="32"><RefreshRight /></el-icon>
+                            </div>
+                            <h3>补卡</h3>
+                          </div>
+                        </el-card>
+                      </div>
+                    </el-col>
+                    <el-col :span="6" class="mb-4">
                       <el-card shadow="hover" @click="router.push('/shop')" class="action-card card-hover">
                         <div class="card-content">
                           <div class="action-icon-wrapper shop-icon">
@@ -117,8 +129,30 @@
                         </div>
                       </el-card>
                     </el-col>
+                    <el-col :span="6" class="mb-4">
+                      <el-card shadow="hover" @click="router.push('/student/courses')" class="action-card card-hover">
+                        <div class="card-content">
+                          <div class="action-icon-wrapper courses-icon">
+                            <el-icon size="32"><Reading /></el-icon>
+                          </div>
+                          <h3>我的课程</h3>
+                        </div>
+                      </el-card>
+                    </el-col>
+                    <el-col :span="6" class="mb-4">
+                      <el-card shadow="hover" @click="router.push('/friends')" class="action-card card-hover">
+                        <div class="card-content">
+                          <div class="action-icon-wrapper friends-icon">
+                            <el-icon size="32"><User /></el-icon>
+                          </div>
+                          <h3>我的好友</h3>
+                        </div>
+                      </el-card>
+                    </el-col>
                   </el-row>
                 </div>
+
+
             </el-col>
             
             <!-- Right Column: Stats & Achievements -->
@@ -159,6 +193,41 @@
         </template>
       </el-dialog>
 
+      <!-- ReCheckin Dialog -->
+      <el-dialog v-model="recheckinDialogVisible" title="补卡" width="700px" center destroy-on-close>
+        <div class="recheckin-info">
+          <el-alert
+            title="补卡规则"
+            type="info"
+            description="每月最多补卡2次，每次消耗20积分。只能补当月的过去日期。"
+            show-icon
+            :closable="false"
+            class="mb-4"
+          />
+          <div class="recheckin-stats">
+            <el-tag type="warning" effect="dark" size="large">本月剩余补卡次数: {{ remainingReCheckinCount }}次</el-tag>
+            <el-tag type="success" effect="dark" size="large">当前积分: {{ userStore.user?.points || 0 }}</el-tag>
+          </div>
+        </div>
+        <el-divider />
+        <div class="recheckin-calendar-wrapper">
+          <el-calendar v-model="currentDate">
+            <template #date-cell="{ data }">
+              <div class="calendar-cell" style="font-size: 10px; text-align: center;">
+                <div style="font-weight: bold;">{{ data.day.split('-')[2] }}</div>
+                <div v-if="canReCheckin(data.day)" style="color: white; background: #FF9800; padding: 2px 4px; border-radius: 4px; margin-top: 4px; cursor: pointer;" @click="handleReCheckin(data.day)">补卡</div>
+                <div v-else-if="isDateCheckedIn(data.day)" style="color: #67C23A; margin-top: 4px;">✔️</div>
+              </div>
+            </template>
+          </el-calendar>
+        </div>
+        <template #footer>
+          <span class="dialog-footer">
+            <el-button @click="recheckinDialogVisible = false">关闭</el-button>
+          </span>
+        </template>
+      </el-dialog>
+
     </el-main>
   </div>
 </template>
@@ -167,8 +236,9 @@
 import { ref, onMounted, onUnmounted, reactive, computed, nextTick } from 'vue'
 import { useUserStore } from '../../stores/user'
 import { useRouter } from 'vue-router'
-import { Coin, List, Calendar, Shop, Trophy, Plus, User } from '@element-plus/icons-vue'
+import { Coin, Calendar, List, Shop, Trophy, Plus, RefreshRight, Reading, User } from '@element-plus/icons-vue'
 import { joinCourse, getStudentCourses } from '../../api/course'
+import { getCheckinStatus, dailyCheckin, getCheckinHistory, reCheckin } from '../../api/checkin'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import TeacherTasks from './TeacherTasks.vue'
@@ -177,6 +247,7 @@ import NotificationCenter from '../../components/NotificationCenter.vue'
 import AvatarFrame from '../../components/AvatarFrame.vue'
 import AchievementWall from '../../components/AchievementWall.vue'
 import * as echarts from 'echarts'
+import dayjs from 'dayjs'
 
 const userStore = useUserStore()
 const router = useRouter()
@@ -185,6 +256,12 @@ const joinFormRef = ref<FormInstance>()
 let timer: ReturnType<typeof setInterval> | null = null
 let syncTimer: ReturnType<typeof setInterval> | null = null
 const radarChart = ref<HTMLElement>()
+
+// ReCheckin related
+const recheckinDialogVisible = ref(false)
+const currentDate = ref(new Date())
+const checkinHistory = ref<any[]>([])
+const remainingReCheckinCount = ref(2)
 
 // Real-time Online Duration
 onMounted(async () => {
@@ -338,6 +415,87 @@ const handleJoinCourse = async () => {
             }
         }
     })
+}
+
+// ReCheckin Functions
+const showReCheckinDialog = () => {
+    recheckinDialogVisible.value = true
+    loadCheckinHistory()
+}
+
+const loadCheckinHistory = async () => {
+    if (!userStore.user) return
+    try {
+        const res: any = await getCheckinHistory()
+        checkinHistory.value = res.data
+        console.log('Checkin history loaded:', checkinHistory.value)
+        console.log('Checkin dates:', checkinHistory.value.map((item: any) => item.checkinDate))
+        // Calculate remaining recheckin count
+        const today = dayjs()
+        const currentMonthReCheckins = checkinHistory.value.filter((item: any) => {
+            const checkinDate = dayjs(item.checkinDate)
+            return item.isSupplementary && checkinDate.month() === today.month()
+        }).length
+        remainingReCheckinCount.value = Math.max(0, 2 - currentMonthReCheckins)
+    } catch (error) {
+        console.error('加载打卡历史失败:', error)
+    }
+}
+
+const checkinDates = computed(() => {
+    return new Set(checkinHistory.value.map((item: any) => item.checkinDate))
+})
+
+const isDateCheckedIn = (day: string) => {
+    return checkinDates.value.has(day)
+}
+
+const canReCheckin = (day: string) => {
+    const date = dayjs(day)
+    const today = dayjs().startOf('day')
+    // Past date, same month, not checked in
+    const isBeforeToday = date.isBefore(today)
+    const isSameMonth = date.month() === today.month() && date.year() === today.year()
+    const notCheckedIn = !checkinDates.value.has(day)
+    return isBeforeToday && isSameMonth && notCheckedIn
+}
+
+const isPastDate = (day: string) => {
+    const date = dayjs(day)
+    const today = dayjs().startOf('day')
+    return date.isBefore(today)
+}
+
+const handleReCheckin = async (date: string) => {
+    if (!userStore.user) return
+    if (remainingReCheckinCount.value <= 0) {
+        ElMessage.warning('本月补卡次数已用完')
+        return
+    }
+    if (userStore.user.points < 20) {
+        ElMessage.warning('积分不足，需要20积分才能补卡')
+        return
+    }
+    try {
+        await ElMessageBox.confirm(
+            `补卡将消耗 20 积分，确定要补卡吗？(日期: ${date})`,
+            '补卡确认',
+            {
+                confirmButtonText: '确定',
+                cancelButtonText: '取消',
+                type: 'warning',
+            }
+        )
+        
+        await reCheckin(date)
+        ElMessage.success('补卡成功！消耗 20 积分')
+        userStore.user.points -= 20
+        loadCheckinHistory()
+    } catch (error: any) {
+        if (error !== 'cancel') {
+            ElMessage.error(error.message || '补卡失败')
+        }
+    }
 }
 </script>
 
@@ -537,6 +695,26 @@ const handleJoinCourse = async () => {
   color: #C2185B;
 }
 
+.courses-icon {
+  background: linear-gradient(135deg, #E8F5E9 0%, #C8E6C9 100%);
+  color: #388E3C;
+}
+
+.friends-icon {
+  background: linear-gradient(135deg, #F3E5F5 0%, #E1BEE7 100%);
+  color: #7B1FA2;
+}
+
+.recheckin-icon {
+  background: linear-gradient(135deg, #FFF3E0 0%, #FFE0B2 100%);
+  color: #E65100;
+}
+
+.action-card-wrapper {
+  cursor: pointer;
+  height: 100%;
+}
+
 .action-card h3 {
   margin: 0;
   font-size: 16px;
@@ -587,5 +765,123 @@ const handleJoinCourse = async () => {
     width: 100%;
     justify-content: center;
   }
+}
+
+/* ReCheckin Section */
+.recheckin-section {
+  margin-bottom: 24px;
+}
+
+.recheckin-section .card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.calendar-cell {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.calendar-cell p {
+  margin: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.check-mark {
+  color: #67C23A;
+  font-size: 14px;
+}
+
+.recheck-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: #E6A23C;
+  color: white;
+  border-radius: 50%;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.recheck-mark:hover {
+  background: #CF9236;
+  transform: scale(1.1);
+}
+
+.is-today {
+  color: #409EFF;
+  font-weight: bold;
+}
+
+/* ReCheckin Dialog Styles */
+.recheckin-info {
+  margin-bottom: 20px;
+}
+
+.recheckin-stats {
+  display: flex;
+  gap: 16px;
+  margin-top: 16px;
+  justify-content: center;
+}
+
+.recheckin-calendar-wrapper {
+  max-height: 500px;
+  overflow: auto;
+}
+
+:deep(.el-dialog__body) {
+  padding-top: 10px;
+}
+
+:deep(.el-calendar-table .el-calendar-day) {
+  height: 70px;
+  padding: 4px;
+}
+
+:deep(.el-calendar-table td) {
+  border: 1px solid #EBEEF5;
+}
+
+.calendar-cell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.date-text {
+  font-size: 12px;
+}
+
+.check-mark {
+  font-size: 14px;
+}
+
+.recheck-mark {
+  padding: 2px 6px;
+  background: #FF9800;
+  color: white;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.missed-mark {
+  padding: 2px 6px;
+  background: #EF5350;
+  color: white;
+  border-radius: 4px;
+  font-size: 11px;
 }
 </style>

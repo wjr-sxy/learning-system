@@ -22,6 +22,13 @@ export const getStudentCourses = (studentId: number) => {
     })
 }
 
+export const getStudentCoursesWithDetails = (studentId: number) => {
+    return request({
+        url: `/course/student/${studentId}/details`,
+        method: 'get'
+    })
+}
+
 export const getCourseStudents = (courseId: number) => {
     return request({
         url: `/course/${courseId}/students`,

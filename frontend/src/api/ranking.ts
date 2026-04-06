@@ -13,3 +13,11 @@ export const getWeeklyRanking = () => {
         method: 'get'
     })
 }
+
+export const getCheckinRanking = (type: string = 'month') => {
+    return request({
+        url: '/ranking/checkin',
+        method: 'get',
+        params: { type }
+    })
+}

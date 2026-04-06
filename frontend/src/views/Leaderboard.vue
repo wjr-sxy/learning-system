@@ -45,10 +45,25 @@
                         </span>
                     </template>
                 </el-tab-pane>
+                <el-tab-pane label="打卡榜" name="checkin">
+                    <template #label>
+                         <span class="custom-tabs-label">
+                            <el-icon><Check /></el-icon>
+                            <span style="margin-left: 5px">打卡榜</span>
+                        </span>
+                    </template>
+                </el-tab-pane>
             </el-tabs>
 
             <div v-if="activeTab === 'online'" class="filter-bar" style="margin-bottom: 15px; text-align: center;">
                 <el-radio-group v-model="onlineTimeRange" @change="loadRanking" size="default">
+                    <el-radio-button label="week">本周</el-radio-button>
+                    <el-radio-button label="month">本月</el-radio-button>
+                </el-radio-group>
+            </div>
+
+            <div v-if="activeTab === 'checkin'" class="filter-bar" style="margin-bottom: 15px; text-align: center;">
+                <el-radio-group v-model="checkinTimeRange" @change="loadRanking" size="default">
                     <el-radio-button label="week">本周</el-radio-button>
                     <el-radio-button label="month">本月</el-radio-button>
                 </el-radio-group>
@@ -77,14 +92,19 @@
                         </div>
                     </template>
                 </el-table-column>
-                <el-table-column v-if="activeTab !== 'online'" prop="score" label="获得积分" align="right" min-width="100">
+                <el-table-column v-if="activeTab === 'daily' || activeTab === 'weekly'" prop="score" label="获得积分" align="right" min-width="100">
                      <template #default="scope">
                         <span class="score-text">+{{ scope.row.score }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column v-else prop="total_seconds" label="在线时长" align="right" min-width="150">
+                <el-table-column v-else-if="activeTab === 'online'" prop="total_seconds" label="在线时长" align="right" min-width="150">
                      <template #default="scope">
                         <span class="online-time-text">{{ formatDuration(scope.row.total_seconds) }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column v-else-if="activeTab === 'checkin'" prop="checkinCount" label="打卡天数" align="right" min-width="100">
+                     <template #default="scope">
+                        <span class="checkin-count-text">{{ scope.row.checkinCount }}天</span>
                     </template>
                 </el-table-column>
             </el-table>
@@ -96,13 +116,14 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { getDailyRanking, getWeeklyRanking } from '../api/ranking'
+import { getDailyRanking, getWeeklyRanking, getCheckinRanking } from '../api/ranking'
 import { getOnlineLeaderboard } from '../api/stats'
-import { Trophy, Timer, Calendar, Medal, Watch } from '@element-plus/icons-vue'
+import { Trophy, Timer, Calendar, Medal, Watch, Check } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const activeTab = ref('daily')
 const onlineTimeRange = ref('month')
+const checkinTimeRange = ref('month')
 const rankingList = ref<any[]>([])
 const loading = ref(false)
 
@@ -118,6 +139,9 @@ const loadRanking = async () => {
             rankingList.value = res.data
         } else if (activeTab.value === 'online') {
             res = await getOnlineLeaderboard(onlineTimeRange.value)
+            rankingList.value = res.data
+        } else if (activeTab.value === 'checkin') {
+            res = await getCheckinRanking(checkinTimeRange.value)
             rankingList.value = res.data
         }
     } catch (error) {
@@ -192,5 +216,11 @@ onMounted(() => {
     font-family: 'Courier New', Courier, monospace;
     font-weight: bold;
     color: var(--el-color-primary);
+}
+
+.checkin-count-text {
+    font-weight: bold;
+    color: #67C23A;
+    font-size: 16px;
 }
 </style>

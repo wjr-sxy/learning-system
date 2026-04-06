@@ -48,6 +48,11 @@ public class CourseController {
         return Result.success(courseService.getStudentCourses(studentId));
     }
 
+    @GetMapping("/student/{studentId}/details")
+    public Result<List<com.example.learningcheckin.dto.StudentCourseDTO>> getStudentCoursesWithDetails(@PathVariable Long studentId) {
+        return Result.success(courseService.getStudentCoursesWithDetails(studentId));
+    }
+
     @GetMapping("/{courseId}/students")
     public Result<List<User>> getCourseStudents(@PathVariable Long courseId) {
         return Result.success(courseService.getCourseStudents(courseId));

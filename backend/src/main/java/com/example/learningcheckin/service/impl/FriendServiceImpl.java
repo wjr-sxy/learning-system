@@ -10,6 +10,7 @@ import com.example.learningcheckin.mapper.FriendshipMapper;
 import com.example.learningcheckin.mapper.UserMapper;
 import com.example.learningcheckin.service.ICheckinService;
 import com.example.learningcheckin.service.IFriendService;
+import com.example.learningcheckin.service.IOnlineStatusService;
 import com.example.learningcheckin.websocket.NotificationWebSocket;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -40,6 +41,8 @@ public class FriendServiceImpl implements IFriendService {
     private ICheckinService checkinService;
     @Autowired
     private com.example.learningcheckin.service.INotificationService notificationService;
+    @Autowired
+    private IOnlineStatusService onlineStatusService;
 
     @Override
     @Transactional
@@ -89,8 +92,15 @@ public class FriendServiceImpl implements IFriendService {
         req.setCreateTime(LocalDateTime.now());
         friendRequestMapper.insert(req);
 
-        // Notify
-        NotificationWebSocket.sendInfo(targetUserId, "{\"type\":\"FRIEND_REQUEST\", \"from\":\"" + userId + "\"}");
+        // Get sender info for notification
+        User sender = userMapper.selectById(userId);
+        String senderName = sender != null ? (sender.getFullName() != null ? sender.getFullName() : sender.getUsername()) : "未知用户";
+        
+        // Send real-time WebSocket notification
+        NotificationWebSocket.sendInfo(targetUserId, "{\"type\":\"FRIEND_REQUEST\", \"from\":" + userId + ", \"fromName\":\"" + senderName + "\"}");
+        
+        // Persist notification to database
+        notificationService.sendNotification(targetUserId, "好友请求", "用户 " + senderName + " 请求添加您为好友", "FRIEND_REQUEST");
 
         return Result.success("Request sent");
     }
@@ -123,7 +133,15 @@ public class FriendServiceImpl implements IFriendService {
             f2.setCreateTime(LocalDateTime.now());
             friendshipMapper.insert(f2);
             
-            NotificationWebSocket.sendInfo(req.getSenderId(), "{\"type\":\"FRIEND_ACCEPT\", \"from\":\"" + userId + "\"}");
+            // Get accepter info for notification
+            User accepter = userMapper.selectById(userId);
+            String accepterName = accepter != null ? (accepter.getFullName() != null ? accepter.getFullName() : accepter.getUsername()) : "未知用户";
+            
+            // Send real-time WebSocket notification
+            NotificationWebSocket.sendInfo(req.getSenderId(), "{\"type\":\"FRIEND_ACCEPT\", \"from\":" + userId + ", \"fromName\":\"" + accepterName + "\"}");
+            
+            // Persist notification to database
+            notificationService.sendNotification(req.getSenderId(), "好友通知", "用户 " + accepterName + " 接受了您的好友请求", "FRIEND_ACCEPT");
         }
 
         return Result.success("Handled");
@@ -159,10 +177,7 @@ public class FriendServiceImpl implements IFriendService {
             map.put("currentAvatarFrame", u.getCurrentAvatarFrame());
             map.put("isCheckedIn", checkinService.isCheckedIn(u.getId(), LocalDate.now()));
             
-            boolean isOnline = false;
-            if (u.getLastActiveTime() != null) {
-                isOnline = u.getLastActiveTime().isAfter(LocalDateTime.now().minusMinutes(5));
-            }
+            boolean isOnline = onlineStatusService.isUserOnline(u.getId());
             map.put("isOnline", isOnline);
             map.put("online", isOnline);
             map.put("lastActiveTime", u.getLastActiveTime());
