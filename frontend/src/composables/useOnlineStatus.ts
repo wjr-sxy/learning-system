@@ -23,8 +23,7 @@ export function useOnlineStatus() {
     try {
       await userOnline()
       isOnline.value = true
-      console.log('用户已上线')
-    } catch (error) {
+} catch (error) {
       console.error('上线通知失败', error)
     }
 
@@ -69,8 +68,7 @@ export function useOnlineStatus() {
     try {
       await userOffline()
       isOnline.value = false
-      console.log('用户已下线')
-    } catch (error) {
+} catch (error) {
       console.error('下线通知失败', error)
     }
   }

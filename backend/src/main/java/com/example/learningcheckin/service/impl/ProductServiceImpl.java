@@ -272,4 +272,43 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         order.setIsAbnormal(false);
         orderMapper.updateById(order);
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void buyRecheckinCoupon(Long userId, Integer quantity) {
+        if (quantity == null || quantity <= 0) {
+            throw new RuntimeException("购买数量必须大于0");
+        }
+        if (quantity > 10) {
+            throw new RuntimeException("单次最多购买10张");
+        }
+
+        int pricePerCoupon = 100; // 100积分一张
+        int totalPrice = pricePerCoupon * quantity;
+
+        // 检查并扣除积分
+        int rows = userMapper.update(null, new LambdaUpdateWrapper<User>()
+            .setSql("points = points - " + totalPrice)
+            .eq(User::getId, userId)
+            .ge(User::getPoints, totalPrice));
+        
+        if (rows == 0) {
+            User u = userMapper.selectById(userId);
+            throw new RuntimeException("积分不足。需要 " + totalPrice + "，当前 " + (u != null ? u.getPoints() : 0));
+        }
+
+        // 增加补卡券数量（使用IFNULL处理NULL值）
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+            .setSql("recheckin_coupons = IFNULL(recheckin_coupons, 0) + " + quantity)
+            .eq(User::getId, userId));
+
+        // 记录积分消费
+        PointsRecord record = new PointsRecord();
+        record.setUserId(userId);
+        record.setType(2); // 消费
+        record.setAmount(totalPrice);
+        record.setDescription("购买补卡券 x" + quantity);
+        record.setCreateTime(LocalDateTime.now());
+        pointsRecordMapper.insert(record);
+    }
 }

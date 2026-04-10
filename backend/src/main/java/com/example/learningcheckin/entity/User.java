@@ -42,6 +42,9 @@ public class User {
     // Privacy
     private Boolean allowFriendAdd;
     
+    // 补卡券数量
+    private Integer recheckinCoupons;
+    
     // Non-persistent
     @TableField(exist = false)
     private List<UserBadge> badges;

@@ -24,7 +24,6 @@ export const useOnlineStatusStore = defineStore('onlineStatus', () => {
         ws.value = new WebSocket(wsUrl)
         
         ws.value.onopen = () => {
-            console.log('Friend online WebSocket connected')
             isConnected.value = true
             reconnectAttempts.value = 0
             
@@ -47,7 +46,6 @@ export const useOnlineStatusStore = defineStore('onlineStatus', () => {
         }
         
         ws.value.onclose = () => {
-            console.log('Friend online WebSocket closed')
             isConnected.value = false
             onlineUsers.value.clear()
             
@@ -55,7 +53,6 @@ export const useOnlineStatusStore = defineStore('onlineStatus', () => {
             if (reconnectAttempts.value < maxReconnectAttempts) {
                 reconnectAttempts.value++
                 setTimeout(() => {
-                    console.log(`Reconnecting... attempt ${reconnectAttempts.value}`)
                     connect()
                 }, 3000 * reconnectAttempts.value)
             }

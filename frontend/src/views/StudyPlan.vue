@@ -372,12 +372,10 @@ const resetTaskForm = () => {
 }
 
 const loadPlans = async () => {
-  console.log('Loading plans for user:', userStore.user)
-  if (userStore.user) {
+if (userStore.user) {
     try {
       const res: any = await getUserPlans(userStore.user.id)
-      console.log('Plans loaded:', res)
-      plans.value = res.data
+plans.value = res.data
       
       const pointsRes: any = await getDailyPoints(userStore.user.id)
       dailyPoints.value = pointsRes.data
@@ -399,7 +397,6 @@ onMounted(() => {
 
 const handleDragEnd = () => {
   // Logic to save the new order if needed
-  console.log('Drag ended, new order:', plans.value)
 }
 
 const getStatusText = (status: number) => {

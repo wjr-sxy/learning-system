@@ -1,12 +1,14 @@
 package com.example.learningcheckin.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.learningcheckin.entity.Checkin;
 import com.example.learningcheckin.entity.User;
 import com.example.learningcheckin.event.CheckinEvent;
 import com.example.learningcheckin.mapper.CheckinMapper;
 import com.example.learningcheckin.mapper.UserMapper;
+import com.example.learningcheckin.service.IBadgeService;
 import com.example.learningcheckin.service.ICheckinService;
 import com.example.learningcheckin.service.IPointsService;
 import com.example.learningcheckin.service.IStudyPlanService;
@@ -36,6 +38,9 @@ public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> impl
 
     @Autowired
     private ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    private IBadgeService badgeService;
 
     @Override
     public boolean isCheckedIn(Long userId, LocalDate date) {
@@ -70,6 +75,9 @@ public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> impl
 
         // 4. Update Study Plan Progress
         studyPlanService.updateAllPlansProgress(userId);
+
+        // 5. Check Achievements
+        badgeService.checkAndAwardAchievements(userId);
 
         return checkin;
     }
@@ -120,6 +128,53 @@ public class CheckinServiceImpl extends ServiceImpl<CheckinMapper, Checkin> impl
 
         // Update Study Plan Progress
         studyPlanService.updateAllPlansProgress(userId);
+
+        return checkin;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Checkin reCheckinWithCoupon(Long userId, LocalDate date, String ipAddress) {
+        LocalDate today = LocalDate.now();
+        if (!date.isBefore(today)) {
+            throw new RuntimeException("只能补签过去的日期");
+        }
+        
+        if (isCheckedIn(userId, date)) {
+            throw new RuntimeException("该日期已打卡");
+        }
+
+        // 原子操作扣除补卡券（使用IFNULL处理NULL值）
+        int rows = userMapper.update(null, new LambdaUpdateWrapper<User>()
+            .setSql("recheckin_coupons = IFNULL(recheckin_coupons, 0) - 1")
+            .eq(User::getId, userId)
+            .apply("IFNULL(recheckin_coupons, 0) > 0"));
+        
+        if (rows == 0) {
+            throw new RuntimeException("您没有补卡券，请先购买");
+        }
+
+        // 创建补卡记录
+        Checkin checkin = new Checkin();
+        checkin.setUserId(userId);
+        checkin.setCheckinDate(date);
+        checkin.setCheckinTime(LocalDateTime.now());
+        checkin.setStudyDuration(0);
+        checkin.setIsSupplementary(true);
+        checkin.setIpAddress(ipAddress);
+        this.save(checkin);
+
+        // 重新计算连续打卡天数
+        updateContinuousDays(userId);
+
+        // 发布补卡事件
+        eventPublisher.publishEvent(new CheckinEvent(this, userId, date, 0, true));
+
+        // 更新学习计划进度
+        studyPlanService.updateAllPlansProgress(userId);
+
+        // 检查成就
+        badgeService.checkAndAwardAchievements(userId);
 
         return checkin;
     }

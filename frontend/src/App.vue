@@ -33,8 +33,7 @@ const connectWebSocket = () => {
     websocket = new WebSocket(url)
     
     websocket.onopen = () => {
-        console.log('WebSocket connected')
-    }
+}
     
     websocket.onmessage = (event) => {
         try {
@@ -95,8 +94,7 @@ const connectWebSocket = () => {
     }
     
     websocket.onclose = () => {
-        console.log('WebSocket closed')
-    }
+}
     
     websocket.onerror = (err) => {
         console.error('WebSocket error', err)

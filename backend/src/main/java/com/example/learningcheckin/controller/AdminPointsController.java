@@ -102,4 +102,26 @@ public class AdminPointsController {
         }
         return Result.success("Rule updated successfully");
     }
+
+    @PostMapping("/multiplier")
+    public Result<String> setPointsMultiplier(@RequestBody Map<String, Object> params) {
+        Double multiplier = Double.valueOf(params.get("multiplier").toString());
+        
+        SysConfig config = sysConfigMapper.selectOne(
+            new LambdaQueryWrapper<SysConfig>().eq(SysConfig::getConfigKey, "points_multiplier")
+        );
+        
+        if (config != null) {
+            config.setConfigValue(String.valueOf(multiplier));
+            sysConfigMapper.updateById(config);
+        } else {
+            config = new SysConfig();
+            config.setConfigKey("points_multiplier");
+            config.setConfigValue(String.valueOf(multiplier));
+            config.setDescription("Global Points Multiplier");
+            sysConfigMapper.insert(config);
+        }
+        
+        return Result.success("Points multiplier updated successfully");
+    }
 }

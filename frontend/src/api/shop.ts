@@ -19,3 +19,7 @@ export const getExchangeHistory = (userId: number) => {
 export const refundProduct = (orderId: number) => {
   return request.post(`/shop/refund/${orderId}`)
 }
+
+export const buyRecheckinCoupon = (userId: number, quantity: number) => {
+  return request.post('/shop/buy-recheckin-coupon', { userId, quantity })
+}

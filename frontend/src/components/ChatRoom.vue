@@ -84,8 +84,7 @@ const connectWebSocket = () => {
   socket = new WebSocket(wsUrl)
   
   socket.onopen = () => {
-    console.log('Chat WebSocket connected')
-    isConnected.value = true
+isConnected.value = true
   }
   
   socket.onmessage = (event) => {
@@ -101,8 +100,7 @@ const connectWebSocket = () => {
   }
   
   socket.onclose = () => {
-    console.log('Chat WebSocket closed')
-    isConnected.value = false
+isConnected.value = false
   }
   
   socket.onerror = (error) => {

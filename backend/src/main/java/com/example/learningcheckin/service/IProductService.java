@@ -17,4 +17,11 @@ public interface IProductService extends IService<Product> {
     void shipOrder(Long orderId, String trackingNumber);
     void markOrderAbnormal(Long orderId);
     void cancelOrderAbnormal(Long orderId);
+    
+    /**
+     * 购买补卡券
+     * @param userId 用户ID
+     * @param quantity 购买数量
+     */
+    void buyRecheckinCoupon(Long userId, Integer quantity);
 }

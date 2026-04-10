@@ -41,6 +41,40 @@
         class="mb-4"
       />
 
+      <!-- 补卡券购买区域 -->
+      <div v-if="activeTab === 'RECHECKIN_COUPON'" class="recheckin-coupon-section">
+        <el-card class="coupon-card">
+          <div class="coupon-header">
+            <el-icon class="coupon-icon"><Calendar /></el-icon>
+            <div class="coupon-info">
+              <h3>补卡券</h3>
+              <p class="coupon-desc">购买后可额外补卡，不受每月2次限制</p>
+            </div>
+          </div>
+          <div class="coupon-price">100 积分 / 张</div>
+          <div class="coupon-buy">
+            <el-input-number 
+              v-model="couponQuantity" 
+              :min="1" 
+              :max="10" 
+              :step="1"
+              size="large"
+            />
+            <el-button 
+              type="primary" 
+              size="large" 
+              @click="buyRecheckinCoupon"
+              :disabled="!userStore.user || userStore.user.points < 100 * couponQuantity"
+            >
+              购买 ({{ 100 * couponQuantity }} 积分)
+            </el-button>
+          </div>
+          <div class="coupon-balance" v-if="userStore.user">
+            您当前拥有: <strong>{{ userStore.user.recheckinCoupons || 0 }}</strong> 张补卡券
+          </div>
+        </el-card>
+      </div>
+
       <!-- Product Grid with Swipe Detection -->
       <div 
         class="product-grid-container" 
@@ -140,7 +174,7 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { getProducts, exchangeProduct, getExchangeHistory, refundProduct } from '../api/shop'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Coin, Search, List, CircleClose as SoldOut } from '@element-plus/icons-vue'
+import { Coin, Search, List, CircleClose as SoldOut, Calendar } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
 import ScrollableTabs from '../components/ScrollableTabs.vue'
 import LazyImage from '../components/LazyImage.vue'
@@ -159,6 +193,9 @@ const exchangeHistory = ref<any[]>([])
 const previewVisible = ref(false)
 const currentPreviewProduct = ref<any>(null)
 
+// 补卡券购买
+const couponQuantity = ref(1)
+
 // Tabs Configuration
 const tabItems = [
     { label: '头像框', value: 'AVATAR_FRAME' },
@@ -166,7 +203,8 @@ const tabItems = [
     { label: '动态背景', value: 'DYNAMIC_BG' },
     { label: '称号', value: 'TITLE' },
     { label: '实物周边', value: 'PHYSICAL' },
-    { label: '优惠券', value: 'COUPON' }
+    { label: '优惠券', value: 'COUPON' },
+    { label: '补卡券', value: 'RECHECKIN_COUPON' }
 ]
 
 // Map existing types to new requirements for demo purposes
@@ -323,6 +361,40 @@ const handleExchange = async (product: any, shippingInfo?: any) => {
     } catch (error: any) {
         console.error(error)
         ElMessage.error(error.message || '兑换失败')
+    }
+}
+
+// 购买补卡券
+const buyRecheckinCoupon = async () => {
+    if (!userStore.user) {
+        ElMessage.warning('请先登录')
+        return
+    }
+    
+    const totalPrice = 100 * couponQuantity.value
+    if (userStore.user.points < totalPrice) {
+        ElMessage.error('积分不足')
+        return
+    }
+    
+    try {
+        await ElMessageBox.confirm(
+            `确定要购买 ${couponQuantity.value} 张补卡券吗？将消耗 ${totalPrice} 积分`,
+            '确认购买',
+            { type: 'warning' }
+        )
+        
+        // 调用购买API
+        const { buyRecheckinCoupon: buyCouponApi } = await import('../api/shop')
+        await buyCouponApi(userStore.user.id, couponQuantity.value)
+        
+        ElMessage.success(`购买成功！获得 ${couponQuantity.value} 张补卡券`)
+        await userStore.fetchUser() // 刷新用户数据
+    } catch (error: any) {
+        if (error !== 'cancel') {
+            console.error(error)
+            ElMessage.error(error.message || '购买失败')
+        }
     }
 }
 
@@ -666,5 +738,73 @@ onMounted(() => {
   .card-image {
     height: 180px;
   }
+}
+
+/* 补卡券样式 */
+.recheckin-coupon-section {
+  margin-bottom: 24px;
+}
+
+.coupon-card {
+  max-width: 600px;
+  margin: 0 auto;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  color: white;
+}
+
+.coupon-card :deep(.el-card__body) {
+  padding: 32px;
+}
+
+.coupon-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.coupon-icon {
+  font-size: 48px;
+  color: #FFD700;
+}
+
+.coupon-info h3 {
+  margin: 0 0 8px 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.coupon-desc {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.9;
+}
+
+.coupon-price {
+  font-size: 32px;
+  font-weight: 700;
+  text-align: center;
+  margin: 24px 0;
+  color: #FFD700;
+}
+
+.coupon-buy {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.coupon-balance {
+  text-align: center;
+  font-size: 16px;
+  opacity: 0.9;
+}
+
+.coupon-balance strong {
+  color: #FFD700;
+  font-size: 20px;
 }
 </style>

@@ -66,10 +66,8 @@ public class LogAspect {
                 log.setAction(logAnnotation.action());
             }
 
-            String className = joinPoint.getTarget().getClass().getName();
-            String methodName = signature.getName();
-            // log.setMethod(...) is no longer in SysLog, we can put it in extraInfo or action
-            log.setAction(log.getAction() + " [" + className + "." + methodName + "]");
+            // 只使用注解中定义的动作描述，不添加类名和方法名
+            // 如果需要更详细的信息，可以查看系统日志或添加额外的调试日志
 
             // Request Args (Simplified)
             Object[] args = joinPoint.getArgs();

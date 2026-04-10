@@ -313,8 +313,7 @@ const confirmPurchase = () => {
 const goToRecharge = () => {
     // URL param: source=market_${item_id}
     // Track event: recharge_redirect
-    console.log('Track event: recharge_redirect')
-    // Assuming recharge page is /recharge or similar. 
+// Assuming recharge page is /recharge or similar. 
     // I'll push to a route or simulate redirect
     // router.push({ path: '/recharge', query: { source: `market_${props.product.id}` } })
     

@@ -70,24 +70,101 @@
            />
         </el-form-item>
         <el-form-item label="附件/图片">
-            <el-upload
-                v-model:file-list="fileList"
-                action="#"
-                :auto-upload="false"
-                :on-change="handleFileChange"
-                :on-remove="handleRemove"
-                list-type="picture-card"
-                :limit="3"
-            >
-                <el-icon><Plus /></el-icon>
-            </el-upload>
+            <div class="file-upload-area">
+                <el-upload
+                    v-model:file-list="fileList"
+                    action="#"
+                    :auto-upload="false"
+                    :on-change="handleFileChange"
+                    :on-remove="handleRemove"
+                    list-type="picture-card"
+                    :limit="3"
+                >
+                    <el-icon><Plus /></el-icon>
+                </el-upload>
+            </div>
             <div class="text-gray-400 text-xs mt-1">支持图片(自动压缩WebP)和文档，单个最大5MB</div>
+            
+            <!-- 已上传文件预览列表 -->
+            <div v-if="hasUploadedFiles" class="uploaded-files-list mt-3">
+                <div class="text-sm text-gray-600 mb-2">已上传文件：</div>
+                <div v-for="(file, index) in uploadedFiles" :key="index" class="uploaded-file-item">
+                    <div class="file-info">
+                        <el-icon class="file-icon"><Document /></el-icon>
+                        <span class="file-name">{{ file.name }}</span>
+                        <el-tag size="small" type="info" class="file-type">{{ getFileType(file.url || file.name) }}</el-tag>
+                    </div>
+                    <div class="file-actions">
+                        <el-button 
+                            v-if="isPreviewable(file.url || file.name)" 
+                            type="primary" 
+                            link 
+                            size="small"
+                            @click="previewFile(file.url || file.name, file.name)"
+                        >
+                            <el-icon class="mr-1"><View /></el-icon>
+                            预览
+                        </el-button>
+                        <el-button type="primary" link size="small" @click="downloadFile(file.url || file.name, file.name)">
+                            <el-icon class="mr-1"><Download /></el-icon>
+                            下载
+                        </el-button>
+                    </div>
+                </div>
+            </div>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="showSubmitDialog = false">取消</el-button>
         <el-button type="primary" @click="handleSubmit" :loading="submitting">提交</el-button>
       </template>
+    </el-dialog>
+
+    <!-- File Preview Dialog -->
+    <el-dialog v-model="previewVisible" :title="previewTitle" width="800px" :fullscreen="previewFullscreen">
+        <div class="preview-container">
+            <!-- PDF Preview -->
+            <div v-if="previewType === 'pdf'" class="pdf-preview">
+                <vue-office-pdf :src="previewSrc" style="height: 600px;" />
+            </div>
+            
+            <!-- Word Preview -->
+            <div v-else-if="previewType === 'docx'" class="docx-preview">
+                <vue-office-docx :src="previewSrc" />
+            </div>
+            
+            <!-- Excel Preview -->
+            <div v-else-if="previewType === 'xlsx'" class="xlsx-preview">
+                <vue-office-excel :src="previewSrc" />
+            </div>
+            
+            <!-- Image Preview -->
+            <div v-else-if="previewType === 'image'" class="image-preview">
+                <el-image :src="previewSrc" fit="contain" style="max-width: 100%; max-height: 600px;" preview-src-list="[previewSrc]" />
+            </div>
+            
+            <!-- Text Preview -->
+            <div v-else-if="previewType === 'txt'" class="text-preview">
+                <pre class="text-content">{{ previewText }}</pre>
+            </div>
+            
+            <!-- Unsupported -->
+            <div v-else class="unsupported-preview">
+                <el-empty description="该文件格式暂不支持在线预览，请下载后查看">
+                    <el-button type="primary" @click="downloadCurrentFile">下载文件</el-button>
+                </el-empty>
+            </div>
+        </div>
+        <template #footer>
+            <el-button @click="previewVisible = false">关闭</el-button>
+            <el-button type="primary" @click="previewFullscreen = !previewFullscreen">
+                {{ previewFullscreen ? '退出全屏' : '全屏预览' }}
+            </el-button>
+            <el-button type="success" @click="downloadCurrentFile">
+                <el-icon class="mr-1"><Download /></el-icon>
+                下载
+            </el-button>
+        </template>
     </el-dialog>
 
     <!-- Leaderboard Dialog -->
@@ -127,8 +204,17 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getStudentTasks, submitTask, getTaskLeaderboard } from '../../api/task'
 import { ElMessage } from 'element-plus'
-import { Trophy, Plus } from '@element-plus/icons-vue'
+import { Trophy, Plus, Document, View, Download } from '@element-plus/icons-vue'
 import dayjs from 'dayjs'
+
+// 导入预览组件
+import VueOfficePdf from '@vue-office/pdf'
+import VueOfficeDocx from '@vue-office/docx'
+import VueOfficeExcel from '@vue-office/excel'
+
+// 导入预览组件样式
+import '@vue-office/docx/lib/index.css'
+import '@vue-office/excel/lib/index.css'
 
 interface Task {
   id: number
@@ -173,6 +259,24 @@ const fileList = ref<any[]>([])
 const submitForm = ref({
   content: '',
   fileUrls: ''
+})
+
+// 预览相关
+const previewVisible = ref(false)
+const previewFullscreen = ref(false)
+const previewType = ref('')
+const previewSrc = ref('')
+const previewTitle = ref('')
+const previewText = ref('')
+const currentPreviewFile = ref({ url: '', name: '' })
+
+// 已上传文件列表（用于显示已存在的附件）
+const hasUploadedFiles = computed(() => {
+    return fileList.value.some(file => file.status === 'success' && file.url)
+})
+
+const uploadedFiles = computed(() => {
+    return fileList.value.filter(file => file.status === 'success' && file.url)
 })
 
 // File handling
@@ -360,14 +464,24 @@ const openSubmitDialog = (item: any) => {
   // Restore draft if needed (not explicitly required for student, but good UX)
   // Requirement says "Submitted -> Returned -> To be submitted (Keep history)"
   if (item.submission && item.submission.status === 2) { // Returned
-      submitForm.value.content = item.submission.content
-      // parse files?
-      try {
-         JSON.parse(item.submission.fileUrls)
-         // We can't easily restore fileList objects from URLs for re-upload,
-         // but we can show them or just let user re-upload.
-         // For simplicity, we just put content back.
-      } catch(e) {}
+      submitForm.value.content = item.submission.content || ''
+      // Restore fileUrls for resubmission
+      if (item.submission.fileUrls) {
+          submitForm.value.fileUrls = item.submission.fileUrls
+          // Convert existing fileUrls to fileList for display
+          try {
+              const urls = JSON.parse(item.submission.fileUrls)
+              if (Array.isArray(urls)) {
+                  fileList.value = urls.map((url: string, index: number) => ({
+                      name: `附件${index + 1}`,
+                      url: url,
+                      status: 'success'
+                  }))
+              }
+          } catch(e) {
+              console.warn('Failed to parse fileUrls:', e)
+          }
+      }
   }
   
   showSubmitDialog.value = true
@@ -384,8 +498,10 @@ const handleSubmit = async () => {
     submitting.value = true
     try {
         const urls = []
+        console.log('FileList:', fileList.value)
         for (const fileItem of fileList.value) {
             const file = fileItem.raw
+            console.log('Processing file:', file, 'fileItem:', fileItem)
             if (file) {
                 // Compress if image
                 let fileToUpload = file
@@ -400,6 +516,7 @@ const handleSubmit = async () => {
                 }
                 
                 const url = await uploadFileToServer(fileToUpload)
+                console.log('Uploaded URL:', url)
                 urls.push(url)
             } else if (fileItem.url) {
                 urls.push(fileItem.url)
@@ -410,6 +527,7 @@ const handleSubmit = async () => {
             content: submitForm.value.content,
             fileUrls: JSON.stringify(urls)
         }
+        console.log('Submit payload:', payload)
         
         const isRecurring = currentTask.value.isRecurring
         await submitTask(currentTask.value.id, payload)
@@ -439,6 +557,121 @@ const viewLeaderboard = async (task: any) => {
     }
 }
 
+// 文件预览相关函数
+const getFullFileUrl = (url: string) => {
+    if (!url) return ''
+    const trimmedUrl = url.trim()
+    if (!trimmedUrl) return ''
+    if (trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://')) {
+        return trimmedUrl
+    }
+    const path = trimmedUrl.startsWith('/') ? trimmedUrl : '/' + trimmedUrl
+    const encodedPath = encodeURI(path)
+    return `http://localhost:8081${encodedPath}`
+}
+
+const getFileType = (url: string): string => {
+    if (!url) return ''
+    const ext = url.split('.').pop()?.toLowerCase() || ''
+    const typeMap: Record<string, string> = {
+        'pdf': 'PDF',
+        'doc': 'Word',
+        'docx': 'Word',
+        'xls': 'Excel',
+        'xlsx': 'Excel',
+        'ppt': 'PPT',
+        'pptx': 'PPT',
+        'jpg': '图片',
+        'jpeg': '图片',
+        'png': '图片',
+        'gif': '图片',
+        'webp': '图片',
+        'mp4': '视频',
+        'mp3': '音频',
+        'txt': '文本'
+    }
+    return typeMap[ext] || ext.toUpperCase()
+}
+
+const isPreviewable = (url: string): boolean => {
+    if (!url) return false
+    const ext = url.split('.').pop()?.toLowerCase() || ''
+    const previewableTypes = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'txt']
+    return previewableTypes.includes(ext)
+}
+
+const previewFile = async (url: string, name: string) => {
+    const fullUrl = getFullFileUrl(url)
+    const ext = url.split('.').pop()?.toLowerCase() || ''
+    
+    currentPreviewFile.value = { url, name: name || '文件' }
+    previewTitle.value = `预览: ${name || '文件'}`
+    previewFullscreen.value = false
+    
+    if (ext === 'pdf') {
+        previewType.value = 'pdf'
+        previewSrc.value = fullUrl
+        previewVisible.value = true
+        return
+    }
+    
+    if (ext === 'docx' || ext === 'doc') {
+        previewType.value = 'docx'
+        previewSrc.value = fullUrl
+        previewVisible.value = true
+        return
+    }
+    
+    if (ext === 'xlsx' || ext === 'xls') {
+        previewType.value = 'xlsx'
+        previewSrc.value = fullUrl
+        previewVisible.value = true
+        return
+    }
+    
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+        previewType.value = 'image'
+        previewSrc.value = fullUrl
+        previewVisible.value = true
+        return
+    }
+    
+    if (ext === 'txt') {
+        previewType.value = 'txt'
+        try {
+            const response = await fetch(fullUrl)
+            const text = await response.text()
+            previewText.value = text
+            previewVisible.value = true
+        } catch (error) {
+            ElMessage.error('加载文本文件失败')
+        }
+        return
+    }
+    
+    previewType.value = 'unsupported'
+    previewVisible.value = true
+}
+
+const downloadFile = (url: string, name: string) => {
+    const fullUrl = getFullFileUrl(url)
+    const fileName = name || url.split('/').pop() || 'download'
+    
+    const link = document.createElement('a')
+    link.href = fullUrl
+    link.download = fileName
+    link.target = '_blank'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+}
+
+const downloadCurrentFile = () => {
+    if (currentPreviewFile.value.url) {
+        downloadFile(currentPreviewFile.value.url, currentPreviewFile.value.name)
+    }
+}
+
 let timer: any
 onMounted(() => {
     loadTasks()
@@ -460,5 +693,108 @@ onUnmounted(() => {
 .task-card {
   /* height: 220px; */
   margin-bottom: 20px;
+}
+
+/* 文件上传区域 */
+.file-upload-area {
+  margin-bottom: 10px;
+}
+
+/* 已上传文件列表 */
+.uploaded-files-list {
+  background: #f5f7fa;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.uploaded-file-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: white;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  border: 1px solid #e4e7ed;
+}
+
+.uploaded-file-item:last-child {
+  margin-bottom: 0;
+}
+
+.file-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.file-icon {
+  color: #409eff;
+  font-size: 18px;
+}
+
+.file-name {
+  font-size: 14px;
+  color: #303133;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
+}
+
+.file-type {
+  flex-shrink: 0;
+}
+
+.file-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 预览容器 */
+.preview-container {
+  min-height: 400px;
+  max-height: 600px;
+  overflow: auto;
+}
+
+.pdf-preview,
+.docx-preview,
+.xlsx-preview {
+  height: 600px;
+  overflow: auto;
+}
+
+.image-preview {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.text-preview {
+  padding: 20px;
+  background: #f5f7fa;
+  border-radius: 8px;
+}
+
+.text-content {
+  margin: 0;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-family: 'Courier New', monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #303133;
+}
+
+.unsupported-preview {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 400px;
 }
 </style>

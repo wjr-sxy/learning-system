@@ -84,8 +84,7 @@ const rules = reactive<FormRules>({
 })
 
 watch(() => userStore.user, (newUser) => {
-  console.log('UserInfo watch newUser:', newUser)
-  if (newUser && typeof newUser === 'object') {
+if (newUser && typeof newUser === 'object') {
     try {
       form.id = newUser.id || 0
       form.avatar = newUser.avatar || ''

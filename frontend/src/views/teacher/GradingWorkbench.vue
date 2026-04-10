@@ -395,6 +395,8 @@ const loadTemplates = async () => {
 
 const selectSubmission = (sub: any) => {
     currentSubmission.value = sub
+    console.log('Selected submission:', sub)
+    console.log('FileUrls:', sub.fileUrls)
     gradeForm.value = {
         score: sub.score || 0,
         rating: sub.rating || 0,
@@ -566,15 +568,18 @@ const isPreviewable = (url: string): boolean => {
     if (!url) return false
     const ext = url.split('.').pop()?.toLowerCase() || ''
     // 支持所有常见格式的预览（doc 和 docx 都尝试预览）
-    const previewableTypes = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png', 'gif', 'txt']
+    const previewableTypes = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'txt']
     return previewableTypes.includes(ext)
 }
 
 // 预览文件
 const previewFile = async (url: string) => {
+    console.log('Preview file called with URL:', url)
     const fullUrl = getFullFileUrl(url)
     const ext = url.split('.').pop()?.toLowerCase() || ''
     const fileName = url.split('/').pop() || '文件'
+    
+    console.log('Full URL:', fullUrl, 'Extension:', ext)
     
     currentPreviewUrl.value = url
     previewTitle.value = `预览: ${fileName}`
@@ -605,7 +610,7 @@ const previewFile = async (url: string) => {
     }
     
     // 图片预览
-    if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
         previewType.value = 'image'
         previewSrc.value = fullUrl
         previewVisible.value = true
@@ -920,6 +925,11 @@ onMounted(() => {
 .attachment-actions {
     display: flex;
     gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.attachment-actions .el-button {
+    padding: 4px 8px;
 }
 
 /* Preview Dialog */

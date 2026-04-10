@@ -269,11 +269,9 @@ const handleSearch = async () => {
 
 const handleRemind = (friend: any) => {
   if (friend.isCheckedIn || friend.isReminded) return
-  console.log('Reminding friend:', friend.id)
-  friendStore.remindFriend(friend.id)
+friendStore.remindFriend(friend.id)
     .then(() => {
-        console.log('Remind success')
-        ElMessage.success('催促成功！已通过系统消息提醒好友。')
+ElMessage.success('催促成功！已通过系统消息提醒好友。')
         friend.isReminded = true
     })
     .catch((error: any) => {
@@ -307,8 +305,7 @@ const connectNotificationSocket = () => {
     notificationSocket = new WebSocket(wsUrl)
     
     notificationSocket.onopen = () => {
-        console.log('Friends notification WebSocket connected')
-    }
+}
     
     notificationSocket.onmessage = (event) => {
         try {
@@ -336,8 +333,7 @@ const connectNotificationSocket = () => {
     }
     
     notificationSocket.onclose = () => {
-        console.log('Friends notification WebSocket closed')
-    }
+}
 }
 
 const disconnectNotificationSocket = () => {

@@ -146,8 +146,7 @@ const connectWebSocket = () => {
   socket.value = new WebSocket(wsUrl)
   
   socket.value.onopen = () => {
-    console.log('Notification WebSocket connected')
-  }
+}
   
   socket.value.onmessage = (event) => {
     try {
@@ -220,8 +219,7 @@ const connectWebSocket = () => {
   }
   
   socket.value.onclose = () => {
-    console.log('Notification WebSocket closed')
-  }
+}
   
   socket.value.onerror = (error) => {
     console.error('Notification WebSocket error', error)

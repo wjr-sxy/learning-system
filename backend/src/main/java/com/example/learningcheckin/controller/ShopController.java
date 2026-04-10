@@ -81,4 +81,17 @@ public class ShopController {
             return Result.error(400, e.getMessage());
         }
     }
+
+    @PostMapping("/buy-recheckin-coupon")
+    public Result<String> buyRecheckinCoupon(@RequestBody Map<String, Object> data) {
+        Long userId = Long.valueOf(data.get("userId").toString());
+        Integer quantity = Integer.valueOf(data.get("quantity").toString());
+        
+        try {
+            productService.buyRecheckinCoupon(userId, quantity);
+            return Result.success("购买成功！已获得 " + quantity + " 张补卡券");
+        } catch (RuntimeException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
 }

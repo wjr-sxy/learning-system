@@ -93,4 +93,20 @@ public class CheckinController {
         Long userId = SecurityUtils.getCurrentUserId();
         return Result.success(checkinService.getHistory(userId));
     }
+
+    @PostMapping("/recheckin-with-coupon")
+    @RateLimit(key = "checkin:recheckin-coupon", time = 60, count = 10, limitType = RateLimit.LimitType.USER)
+    public Result<Checkin> reCheckinWithCoupon(@RequestBody Map<String, Object> data, HttpServletRequest request) {
+        // 从JWT令牌获取当前用户ID
+        Long userId = SecurityUtils.getCurrentUserId();
+        String dateStr = data.get("date").toString();
+        LocalDate date = LocalDate.parse(dateStr);
+        String ipAddress = getClientIp(request);
+        try {
+            Checkin checkin = checkinService.reCheckinWithCoupon(userId, date, ipAddress);
+            return Result.success(checkin);
+        } catch (RuntimeException e) {
+            return Result.error(400, e.getMessage());
+        }
+    }
 }

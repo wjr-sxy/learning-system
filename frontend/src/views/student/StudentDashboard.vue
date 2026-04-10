@@ -30,9 +30,9 @@
 
     <el-main class="container">
       <div class="student-dashboard">
-        <el-row :gutter="20">
+        <el-row :gutter="8">
             <!-- Left Column: Main Content -->
-            <el-col :span="18">
+            <el-col :span="15">
                 <!-- Welcome Section -->
                 <div class="welcome-section mb-5">
                   <div class="welcome-card">
@@ -71,98 +71,114 @@
                 </div>
 
                 <!-- Teacher Tasks (Optimized) -->
-                <TeacherTasks class="mb-5" />
-                
+                <TeacherTasks class="mb-4" />
+
                 <!-- Quick Actions -->
-                <div class="quick-actions-section mb-5">
-                  <h2 class="section-title">快捷操作</h2>
-                  <el-row :gutter="20">
-                    <el-col :span="6" class="mb-4">
-                      <el-card shadow="hover" @click="router.push('/study-plan')" class="action-card card-hover">
-                        <div class="card-content">
-                          <div class="action-icon-wrapper study-plan-icon">
-                            <el-icon size="32"><List /></el-icon>
-                          </div>
-                          <h3>学习计划</h3>
-                        </div>
-                      </el-card>
-                    </el-col>
-                    <el-col :span="6" class="mb-4">
-                      <el-card shadow="hover" @click="router.push('/checkin')" class="action-card card-hover">
-                        <div class="card-content">
-                          <div class="action-icon-wrapper checkin-icon">
-                            <el-icon size="32"><Calendar /></el-icon>
-                          </div>
-                          <h3>每日打卡</h3>
-                        </div>
-                      </el-card>
-                    </el-col>
-                    <el-col :span="6" class="mb-4">
-                      <div @click="showReCheckinDialog" class="action-card-wrapper">
-                        <el-card shadow="hover" class="action-card card-hover">
-                          <div class="card-content">
-                            <div class="action-icon-wrapper recheckin-icon">
-                              <el-icon size="32"><RefreshRight /></el-icon>
-                            </div>
-                            <h3>补卡</h3>
-                          </div>
-                        </el-card>
+                <div class="quick-actions-section mb-4">
+                  <h2 class="section-title" style="margin-bottom: 12px;">快捷操作</h2>
+                  
+                  <!-- 第一排：每日打卡（独立大卡片） -->
+                  <div class="quick-action-row mb-2">
+                    <div class="quick-action-main" @click="handleQuickCheckin" :class="{ 'checked': isCheckedInToday }">
+                      <div class="main-icon-wrapper">
+                        <el-icon size="24"><Calendar /></el-icon>
                       </div>
-                    </el-col>
-                    <el-col :span="6" class="mb-4">
-                      <el-card shadow="hover" @click="router.push('/shop')" class="action-card card-hover">
-                        <div class="card-content">
-                          <div class="action-icon-wrapper shop-icon">
-                            <el-icon size="32"><Shop /></el-icon>
-                          </div>
-                          <h3>积分商城</h3>
-                        </div>
-                      </el-card>
-                    </el-col>
-                    <el-col :span="6" class="mb-4">
-                      <el-card shadow="hover" @click="router.push('/leaderboard')" class="action-card card-hover">
-                        <div class="card-content">
-                          <div class="action-icon-wrapper leaderboard-icon">
-                            <el-icon size="32"><Trophy /></el-icon>
-                          </div>
-                          <h3>排行榜</h3>
-                        </div>
-                      </el-card>
-                    </el-col>
-                    <el-col :span="6" class="mb-4">
-                      <el-card shadow="hover" @click="router.push('/student/courses')" class="action-card card-hover">
-                        <div class="card-content">
-                          <div class="action-icon-wrapper courses-icon">
-                            <el-icon size="32"><Reading /></el-icon>
-                          </div>
-                          <h3>我的课程</h3>
-                        </div>
-                      </el-card>
-                    </el-col>
-                    <el-col :span="6" class="mb-4">
-                      <el-card shadow="hover" @click="router.push('/friends')" class="action-card card-hover">
-                        <div class="card-content">
-                          <div class="action-icon-wrapper friends-icon">
-                            <el-icon size="32"><User /></el-icon>
-                          </div>
-                          <h3>我的好友</h3>
-                        </div>
-                      </el-card>
-                    </el-col>
-                  </el-row>
+                      <div class="main-info">
+                        <span class="main-name">{{ isCheckedInToday ? '今日已打卡' : '每日打卡' }}</span>
+                        <span class="main-desc">{{ isCheckedInToday ? '已完成今日目标，继续保持！' : '点击完成今日打卡，获得 +10 积分' }}</span>
+                      </div>
+                      <div class="main-status">
+                        <el-tag v-if="isCheckedInToday" type="success" effect="dark" size="default">
+                          <el-icon><Check /></el-icon> 已完成
+                        </el-tag>
+                        <el-tag v-else type="warning" effect="dark" size="default">
+                          <el-icon><Clock /></el-icon> 待打卡
+                        </el-tag>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 第二排：学习计划、补卡、积分商城 -->
+                  <div class="quick-action-row three-cols mb-2">
+                    <div class="quick-action-item" @click="router.push('/study-plan')">
+                      <div class="action-icon-wrapper study-plan-icon">
+                        <el-icon size="24"><List /></el-icon>
+                      </div>
+                      <div class="action-info">
+                        <span class="action-name">学习计划</span>
+                        <span class="action-desc">制定学习目标</span>
+                      </div>
+                    </div>
+
+                    <div class="quick-action-item" @click="showReCheckinDialog">
+                      <div class="action-icon-wrapper recheckin-icon">
+                        <el-icon size="24"><RefreshRight /></el-icon>
+                      </div>
+                      <div class="action-info">
+                        <span class="action-name">补卡</span>
+                        <span class="action-desc">补签漏打卡</span>
+                      </div>
+                    </div>
+
+                    <div class="quick-action-item" @click="router.push('/shop')">
+                      <div class="action-icon-wrapper shop-icon">
+                        <el-icon size="24"><Shop /></el-icon>
+                      </div>
+                      <div class="action-info">
+                        <span class="action-name">积分商城</span>
+                        <span class="action-desc">兑换奖励</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 第三排：排行榜、我的课程、我的好友 -->
+                  <div class="quick-action-row three-cols">
+                    <div class="quick-action-item" @click="router.push('/leaderboard')">
+                      <div class="action-icon-wrapper leaderboard-icon">
+                        <el-icon size="24"><Trophy /></el-icon>
+                      </div>
+                      <div class="action-info">
+                        <span class="action-name">排行榜</span>
+                        <span class="action-desc">查看排名</span>
+                      </div>
+                    </div>
+
+                    <div class="quick-action-item" @click="router.push('/student/courses')">
+                      <div class="action-icon-wrapper courses-icon">
+                        <el-icon size="24"><Reading /></el-icon>
+                      </div>
+                      <div class="action-info">
+                        <span class="action-name">我的课程</span>
+                        <span class="action-desc">管理课程</span>
+                      </div>
+                    </div>
+
+                    <div class="quick-action-item" @click="router.push('/friends')">
+                      <div class="action-icon-wrapper friends-icon">
+                        <el-icon size="24"><User /></el-icon>
+                      </div>
+                      <div class="action-info">
+                        <span class="action-name">我的好友</span>
+                        <span class="action-desc">好友互动</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
 
             </el-col>
             
             <!-- Right Column: Stats & Achievements -->
-            <el-col :span="6">
+            <el-col :span="9">
+                <!-- Announcement Bar -->
+                <AnnouncementBar />
+
                 <!-- Capability Radar -->
-                <el-card class="mb-4" shadow="never">
+                <el-card class="mb-2" shadow="never" :body-style="{ padding: '8px' }">
                     <template #header>
-                        <div class="font-bold">能力维度</div>
+                        <div class="font-bold" style="font-size: 12px;">能力维度</div>
                     </template>
-                    <div ref="radarChart" style="height: 250px;"></div>
+                    <div ref="radarChart" style="height: 140px;"></div>
                 </el-card>
 
                 <!-- Achievement Wall -->
@@ -207,6 +223,7 @@
           <div class="recheckin-stats">
             <el-tag type="warning" effect="dark" size="large">本月剩余补卡次数: {{ remainingReCheckinCount }}次</el-tag>
             <el-tag type="success" effect="dark" size="large">当前积分: {{ userStore.user?.points || 0 }}</el-tag>
+            <el-tag type="primary" effect="dark" size="large" v-if="userStore.user?.recheckinCoupons > 0">补卡券: {{ userStore.user?.recheckinCoupons }}张</el-tag>
           </div>
         </div>
         <el-divider />
@@ -236,9 +253,9 @@
 import { ref, onMounted, onUnmounted, reactive, computed, nextTick } from 'vue'
 import { useUserStore } from '../../stores/user'
 import { useRouter } from 'vue-router'
-import { Coin, Calendar, List, Shop, Trophy, Plus, RefreshRight, Reading, User } from '@element-plus/icons-vue'
+import { Coin, Calendar, List, Shop, Trophy, Plus, RefreshRight, Reading, User, Check, Clock } from '@element-plus/icons-vue'
 import { joinCourse, getStudentCourses } from '../../api/course'
-import { getCheckinStatus, dailyCheckin, getCheckinHistory, reCheckin } from '../../api/checkin'
+import { getCheckinStatus, dailyCheckin, getCheckinHistory, reCheckin, reCheckinWithCoupon } from '../../api/checkin'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import TeacherTasks from './TeacherTasks.vue'
@@ -246,6 +263,7 @@ import AccountSwitcher from '../../components/AccountSwitcher.vue'
 import NotificationCenter from '../../components/NotificationCenter.vue'
 import AvatarFrame from '../../components/AvatarFrame.vue'
 import AchievementWall from '../../components/AchievementWall.vue'
+import AnnouncementBar from '../../components/AnnouncementBar.vue'
 import * as echarts from 'echarts'
 import dayjs from 'dayjs'
 
@@ -262,6 +280,43 @@ const recheckinDialogVisible = ref(false)
 const currentDate = ref(new Date())
 const checkinHistory = ref<any[]>([])
 const remainingReCheckinCount = ref(2)
+const isCheckedInToday = ref(false)
+
+// 检查今日打卡状态
+const checkTodayCheckinStatus = async () => {
+  try {
+    const res = await getCheckinStatus()
+    if (res.code === 200) {
+      // 后端直接返回 Boolean 值
+      isCheckedInToday.value = res.data === true
+    }
+  } catch (error) {
+    console.error('获取打卡状态失败:', error)
+  }
+}
+
+// 快捷打卡
+const handleQuickCheckin = async () => {
+  if (isCheckedInToday.value) {
+    ElMessage.info('今日已完成打卡')
+    return
+  }
+  
+  try {
+    const res = await dailyCheckin()
+    if (res.code === 200) {
+      ElMessage.success('打卡成功！获得 +10 积分')
+      isCheckedInToday.value = true
+      // 更新用户积分
+      if (userStore.user) {
+        userStore.user.points = (userStore.user.points || 0) + 10
+        userStore.user.continuousCheckinDays = (userStore.user.continuousCheckinDays || 0) + 1
+      }
+    }
+  } catch (error: any) {
+    ElMessage.error(error.message || '打卡失败')
+  }
+}
 
 // Real-time Online Duration
 onMounted(async () => {
@@ -273,6 +328,9 @@ onMounted(async () => {
   
   // Init Chart
   initRadarChart()
+  
+  // 检查今日打卡状态
+  await checkTodayCheckinStatus()
   
   // Add beforeunload listener for last-ditch sync
   window.addEventListener('beforeunload', handleBeforeUnload)
@@ -428,8 +486,7 @@ const loadCheckinHistory = async () => {
     try {
         const res: any = await getCheckinHistory()
         checkinHistory.value = res.data
-        console.log('Checkin history loaded:', checkinHistory.value)
-        console.log('Checkin dates:', checkinHistory.value.map((item: any) => item.checkinDate))
+console.log('Checkin dates:', checkinHistory.value.map((item: any) => item.checkinDate))
         // Calculate remaining recheckin count
         const today = dayjs()
         const currentMonthReCheckins = checkinHistory.value.filter((item: any) => {
@@ -468,32 +525,80 @@ const isPastDate = (day: string) => {
 
 const handleReCheckin = async (date: string) => {
     if (!userStore.user) return
-    if (remainingReCheckinCount.value <= 0) {
-        ElMessage.warning('本月补卡次数已用完')
+    
+    // 检查是否有补卡次数或补卡券
+    const hasReCheckinCount = remainingReCheckinCount.value > 0
+    const hasCoupon = (userStore.user.recheckinCoupons || 0) > 0
+    
+    if (!hasReCheckinCount && !hasCoupon) {
+        ElMessage.warning('本月补卡次数已用完，且没有补卡券，请前往商城购买')
         return
     }
-    if (userStore.user.points < 20) {
-        ElMessage.warning('积分不足，需要20积分才能补卡')
-        return
+    
+    // 如果有补卡次数，优先使用积分补卡
+    if (hasReCheckinCount) {
+        if (userStore.user.points < 20) {
+            ElMessage.warning('积分不足，需要20积分才能补卡')
+            return
+        }
+        try {
+            await ElMessageBox.confirm(
+                `补卡将消耗 20 积分，确定要补卡吗？(日期: ${date})`,
+                '补卡确认',
+                {
+                    confirmButtonText: '确定',
+                    cancelButtonText: '取消',
+                    type: 'warning',
+                }
+            )
+            
+            await reCheckin(date)
+            ElMessage.success('补卡成功！消耗 20 积分')
+            userStore.user.points -= 20
+            loadCheckinHistory()
+        } catch (error: any) {
+            if (error !== 'cancel') {
+                // 检查是否是补卡次数已用完的错误
+                if (error.message && error.message.includes('本月补卡次数已用完')) {
+                    // 尝试使用补卡券
+                    if (hasCoupon) {
+                        await tryReCheckinWithCoupon(date)
+                    } else {
+                        ElMessage.error('本月补卡次数已用完，您没有补卡券，请前往商城购买')
+                    }
+                } else {
+                    ElMessage.error(error.message || '补卡失败')
+                }
+            }
+        }
+    } else if (hasCoupon) {
+        // 没有补卡次数但有补卡券，直接使用补卡券
+        await tryReCheckinWithCoupon(date)
     }
+}
+
+// 使用补卡券补卡
+const tryReCheckinWithCoupon = async (date: string) => {
+    const coupons = userStore.user?.recheckinCoupons || 0
     try {
         await ElMessageBox.confirm(
-            `补卡将消耗 20 积分，确定要补卡吗？(日期: ${date})`,
-            '补卡确认',
+            `本月补卡次数已用完，您有 ${coupons} 张补卡券，是否使用补卡券进行补卡？`,
+            '使用补卡券',
             {
-                confirmButtonText: '确定',
+                confirmButtonText: '使用补卡券',
                 cancelButtonText: '取消',
-                type: 'warning',
+                type: 'info',
             }
         )
-        
-        await reCheckin(date)
-        ElMessage.success('补卡成功！消耗 20 积分')
-        userStore.user.points -= 20
+        await reCheckinWithCoupon(date)
+        ElMessage.success('补卡成功！消耗 1 张补卡券')
+        userStore.user.recheckinCoupons = coupons - 1
         loadCheckinHistory()
-    } catch (error: any) {
-        if (error !== 'cancel') {
-            ElMessage.error(error.message || '补卡失败')
+        // 刷新用户数据以确保同步
+        await userStore.fetchUser()
+    } catch (couponError: any) {
+        if (couponError !== 'cancel') {
+            ElMessage.error(couponError.message || '补卡失败')
         }
     }
 }
@@ -636,41 +741,120 @@ const handleReCheckin = async (date: string) => {
   border-radius: 2px;
 }
 
-/* Quick Actions */
+/* Quick Actions - 三排布局 */
 .quick-actions-section {
   margin-bottom: 24px;
 }
 
-.action-card {
-  cursor: pointer;
-  text-align: center;
-  height: 100%;
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--bg-color-white) !important;
+.quick-action-row {
+  display: flex;
+  gap: 8px;
 }
 
-.action-card .card-content {
+.quick-action-row.three-cols {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+/* 第一排：每日打卡主卡片 */
+.quick-action-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  cursor: pointer;
+  transition: all 0.3s;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
+}
+
+.quick-action-main:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(102, 126, 234, 0.4);
+}
+
+.quick-action-main.checked {
+  background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
+  cursor: default;
+}
+
+.quick-action-main.checked:hover {
+  transform: none;
+  box-shadow: 0 4px 16px rgba(76, 175, 80, 0.3);
+}
+
+.main-icon-wrapper {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+  color: white;
+}
+
+.main-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.main-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: white;
+}
+
+.main-desc {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.main-status .el-tag {
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 16px;
+}
+
+/* 第二、三排：快捷操作项 */
+.quick-action-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 6px;
+  background: var(--bg-color-white);
+  cursor: pointer;
+  transition: all 0.3s;
+  border: 2px solid transparent;
+  box-shadow: 0 2px 8px var(--shadow-color-light);
+}
+
+.quick-action-item:hover {
+  background: white;
+  border-color: #667eea;
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.2);
 }
 
 .action-icon-wrapper {
-  width: 60px;
-  height: 60px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 12px;
-  background: var(--bg-color-base);
   transition: all 0.3s ease;
 }
 
-.action-card:hover .action-icon-wrapper {
+.quick-action-item:hover .action-icon-wrapper {
   transform: scale(1.1);
   box-shadow: 0 8px 24px var(--shadow-color-light);
 }
@@ -678,11 +862,6 @@ const handleReCheckin = async (date: string) => {
 .study-plan-icon {
   background: linear-gradient(135deg, #E3F2FD 0%, #BBDEFB 100%);
   color: #1976D2;
-}
-
-.checkin-icon {
-  background: linear-gradient(135deg, #E8F5E8 0%, #C8E6C9 100%);
-  color: #388E3C;
 }
 
 .shop-icon {
@@ -710,16 +889,22 @@ const handleReCheckin = async (date: string) => {
   color: #E65100;
 }
 
-.action-card-wrapper {
-  cursor: pointer;
-  height: 100%;
+.action-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 
-.action-card h3 {
-  margin: 0;
-  font-size: 16px;
+.action-name {
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
+}
+
+.action-desc {
+  font-size: 11px;
+  color: var(--text-secondary);
 }
 
 /* Courses Section */
@@ -751,6 +936,25 @@ const handleReCheckin = async (date: string) => {
 }
 
 /* Responsive Adjustments */
+@media (max-width: 1200px) {
+  .quick-action-main {
+    padding: 12px 16px;
+  }
+
+  .main-icon-wrapper {
+    width: 44px;
+    height: 44px;
+  }
+
+  .main-name {
+    font-size: 15px;
+  }
+
+  .main-desc {
+    font-size: 11px;
+  }
+}
+
 @media (max-width: 992px) {
   .welcome-card {
     flex-direction: column;
@@ -764,6 +968,31 @@ const handleReCheckin = async (date: string) => {
   .welcome-actions {
     width: 100%;
     justify-content: center;
+  }
+
+  .quick-action-row.three-cols {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .quick-action-main {
+    flex-direction: column;
+    text-align: center;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .main-info {
+    align-items: center;
+  }
+
+  .action-desc {
+    display: none;
+  }
+}
+
+@media (max-width: 576px) {
+  .quick-action-row.three-cols {
+    grid-template-columns: 1fr;
   }
 }
 

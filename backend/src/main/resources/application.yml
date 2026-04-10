@@ -61,6 +61,7 @@ mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   configuration:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    map-underscore-to-camel-case: true
 
 jwt:
   # 建议使用环境变量配置，避免硬编码

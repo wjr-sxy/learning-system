@@ -18,6 +18,9 @@
 
     <el-main class="container">
       <div class="teacher-dashboard">
+          <!-- 公告栏 -->
+          <AnnouncementBar />
+
           <div class="flex-between mb-4">
                <div>
                     <h1>教师管理后台</h1>
@@ -151,6 +154,7 @@
 import { ref, onMounted } from 'vue'
 import NotificationCenter from '../../components/NotificationCenter.vue'
 import AccountSwitcher from '@/components/AccountSwitcher.vue'
+import AnnouncementBar from '../../components/AnnouncementBar.vue'
 import TaskManagement from './TaskManagement.vue'
 import CourseCenter from './components/CourseCenter.vue'
 import ClassManagement from './components/ClassManagement.vue'

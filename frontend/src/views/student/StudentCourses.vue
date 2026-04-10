@@ -163,15 +163,13 @@ const loadCourses = async () => {
   loading.value = true
   try {
     const studentId = userStore.user?.id
-    console.log('Current user:', userStore.user)
-    console.log('Student ID:', studentId)
+console.log('Student ID:', studentId)
     if (!studentId) {
       console.error('User not logged in')
       return
     }
     const res: any = await getStudentCoursesWithDetails(studentId)
-    console.log('API Response:', res)
-    courses.value = res.data || []
+courses.value = res.data || []
   } catch (error: any) {
     console.error('加载课程失败:', error)
     console.error('Error details:', error.response?.data || error.message)
